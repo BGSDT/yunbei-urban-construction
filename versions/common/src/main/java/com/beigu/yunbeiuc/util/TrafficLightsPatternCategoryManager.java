@@ -19,7 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-// 相位预设分类的持久化：yunbeiuc_pattern_categories.json 只存用户新建分类的 名称->颜色。
+
 
 public class TrafficLightsPatternCategoryManager {
     public static final String DEFAULT_CATEGORY = "默认分类";

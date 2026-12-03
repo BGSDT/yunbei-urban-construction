@@ -2,7 +2,7 @@ package com.beigu.yunbeiuc.api.resource;
 
 import java.util.Objects;
 
-// 版本中立 id：26.x 把 ResourceLocation 改名 Identifier 且两者都 final，共享代码无法引用，统一用 Id，转换在 IdAdapter 完成。
+
 public final class Id {
     public static final String DEFAULT_NAMESPACE = "minecraft";
 

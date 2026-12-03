@@ -76,8 +76,8 @@ public abstract class AbstractTextDisplayEntityRenderer<T extends CustomSignBloc
                 }
 
             } else {
-                // 编辑预览：容器按静态布局显示（不随时间滚动），
-                // 沿滚动方向从容器首行开始排开，其余方向的坐标每行独立。
+                
+                
                 int groupStart = SignTextGroupRuntime.groupStart(lines, i);
                 if (groupStart >= 0) {
                     CustomSignBlockEntity.TextLineData leader = lines.get(groupStart);
@@ -92,7 +92,7 @@ public abstract class AbstractTextDisplayEntityRenderer<T extends CustomSignBloc
                             line.setZOffset(preview.z());
                         }
                     } else {
-                        // 轮播容器同一时刻只显示一行，编辑时只画当前选中的那一行。
+                        
                         if (editingIndex >= 0 && i != editingIndex) continue;
                     }
                 }

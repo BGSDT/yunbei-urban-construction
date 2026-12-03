@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// 1.16.5 / 1.17.1：read 带 StructureManager。
+
 @Mixin(ChunkSerializer.class)
 public class LegacyRoadStateMixin {
 

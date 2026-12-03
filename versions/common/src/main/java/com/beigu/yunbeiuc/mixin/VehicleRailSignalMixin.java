@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// 把红绿灯相位接入 MTR 4 的列车判定：注入 org.mtr.core.data.Vehicle#checkAndBlockSignal。
+
 
 @Pseudo
 @Mixin(targets = "org.mtr.core.data.Vehicle", remap = false)

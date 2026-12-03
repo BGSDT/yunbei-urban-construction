@@ -106,6 +106,18 @@ public class ModItems {
     public static final RegistrySupplier<Item> ROAD_POLE_LIGHT_BRANCH_1 = municipal(MunicipalBlocks.ROAD_POLE_LIGHT_BRANCH_1);
     public static final RegistrySupplier<Item> ROAD_POLE_LIGHT_BRANCH_2 = municipal(MunicipalBlocks.ROAD_POLE_LIGHT_BRANCH_2);
     public static final RegistrySupplier<Item> ROAD_POLE_LIGHT_BRANCH_3 = municipal(MunicipalBlocks.ROAD_POLE_LIGHT_BRANCH_3);
+    public static final RegistrySupplier<Item> FRAME_FOUNDATIONS = municipal(MunicipalBlocks.FRAME_FOUNDATIONS);
+    public static final RegistrySupplier<Item> FRAME_HORIZONTAL_1 = municipal(MunicipalBlocks.FRAME_HORIZONTAL_1);
+    public static final RegistrySupplier<Item> FRAME_HORIZONTAL_2 = municipal(MunicipalBlocks.FRAME_HORIZONTAL_2);
+    public static final RegistrySupplier<Item> FRAME_HORIZONTAL_3 = municipal(MunicipalBlocks.FRAME_HORIZONTAL_3);
+    public static final RegistrySupplier<Item> FRAME_LONGITUDINAL_1 = municipal(MunicipalBlocks.FRAME_LONGITUDINAL_1);
+    public static final RegistrySupplier<Item> FRAME_LONGITUDINAL_2 = municipal(MunicipalBlocks.FRAME_LONGITUDINAL_2);
+    public static final RegistrySupplier<Item> FRAME_LONGITUDINAL_3 = municipal(MunicipalBlocks.FRAME_LONGITUDINAL_3);
+    public static final RegistrySupplier<Item> FRAME_LONGITUDINAL_4 = municipal(MunicipalBlocks.FRAME_LONGITUDINAL_4);
+    public static final RegistrySupplier<Item> FRAME_LONGITUDINAL_5 = municipal(MunicipalBlocks.FRAME_LONGITUDINAL_5);
+    public static final RegistrySupplier<Item> FRAME_TSHAPE = municipal(MunicipalBlocks.FRAME_TSHAPE);
+    public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_FRAME = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_FRAME);
+    public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_COUNTDOWN_TIMER_FRAME = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER_FRAME);
     public static final RegistrySupplier<Item> ROAD_LIGHT_HIGH_MAST = municipal(MunicipalBlocks.ROAD_LIGHT_HIGH_MAST);
     public static final RegistrySupplier<Item> ROAD_LIGHT_1 = municipal(MunicipalBlocks.ROAD_LIGHT_1);
     public static final RegistrySupplier<Item> ROAD_LIGHT_2 = municipal(MunicipalBlocks.ROAD_LIGHT_2);
@@ -117,6 +129,8 @@ public class ModItems {
     public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_BLACK_VERTICAL = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_BLACK_VERTICAL);
     public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_YELLOW_VERTICAL = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_YELLOW_VERTICAL);
     public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_GRAY_HORIZONTAL = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_HORIZONTAL);
+    public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_GRAY_ROUND_VERTICAL = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_ROUND_VERTICAL);
+    public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_GRAY_ROUND_HORIZONTAL = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_ROUND_HORIZONTAL);
     public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_BLACK_HORIZONTAL = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_BLACK_HORIZONTAL);
     public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_GRAY_SINGLE_HORIZONTAL = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_SINGLE_HORIZONTAL);
     public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_BLACK_SINGLE_HORIZONTAL = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_BLACK_SINGLE_HORIZONTAL);

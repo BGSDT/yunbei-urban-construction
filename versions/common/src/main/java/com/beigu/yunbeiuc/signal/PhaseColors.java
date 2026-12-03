@@ -1,6 +1,6 @@
 package com.beigu.yunbeiuc.signal;
 
-// 轨道颜色 = 这条轨道此刻的红绿灯状态：绿放行 / 黄即将变红 / 红不放行 / 灰白无法判定。
+
 
 public final class PhaseColors {
 

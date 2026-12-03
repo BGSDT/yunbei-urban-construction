@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-// 列车信号的运行时索引（服务端专用）：轨道标识 UUID -> 当前是否放行，由红绿灯方块实体每 tick 写入。
+
 
 public final class RailSignalRegistry {
 

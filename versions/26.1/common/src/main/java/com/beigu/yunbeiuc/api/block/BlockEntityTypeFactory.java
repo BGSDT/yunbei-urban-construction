@@ -11,7 +11,7 @@ import java.lang.reflect.Proxy;
 import java.util.Set;
 import java.util.function.BiFunction;
 
-// Minecraft 26.x removed BlockEntityType.Builder; this factory calls the private
+
 final class BlockEntityTypeFactory {
     private BlockEntityTypeFactory() {}
 

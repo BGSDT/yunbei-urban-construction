@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// 把红绿灯相位接入 MTR 3/YMTR 的列车判定：注入 mtr.data.TrainServer#isRailBlocked。
+
 
 @Pseudo
 @Mixin(targets = "mtr.data.TrainServer", remap = false)

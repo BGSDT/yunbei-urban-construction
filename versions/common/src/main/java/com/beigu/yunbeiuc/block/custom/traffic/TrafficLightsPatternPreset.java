@@ -17,7 +17,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-// 相位分配预设：一组红绿灯的 directionType + phaseIndices 模板，按「方位+类型」分桶后整体嵌入链接组。
+
 
 public class TrafficLightsPatternPreset {
 
@@ -212,11 +212,14 @@ public class TrafficLightsPatternPreset {
                     || block == MunicipalBlocks.TRAFFIC_LIGHTS_BLACK_VERTICAL.get()
                     || block == MunicipalBlocks.TRAFFIC_LIGHTS_YELLOW_VERTICAL.get()
                     || block == MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_HORIZONTAL.get()
+                    || block == MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_ROUND_VERTICAL.get()
+                    || block == MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_ROUND_HORIZONTAL.get()
                     || block == MunicipalBlocks.TRAFFIC_LIGHTS_BLACK_HORIZONTAL.get()
                     || block == MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_SHANGHAI.get()
                     || block == MunicipalBlocks.TRAFFIC_LIGHTS_BLACK_SHANGHAI.get()
                     || block == MunicipalBlocks.TRAFFIC_LIGHTS_GREEN_TAIPEI.get()
                     || block == MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get()
+                    || block == MunicipalBlocks.TRAFFIC_LIGHTS_FRAME.get()
                     || block == MunicipalBlocks.TRAFFIC_LIGHTS_FOGGY.get()
                     || block == MunicipalBlocks.INSTRUMENT_WARNING_CROSSING_FLUORESCENT_RED.get()
                     || block == MunicipalBlocks.INSTRUMENT_WARNING_CROSSING_FLUORESCENT_RED_TEXT.get()
@@ -230,7 +233,8 @@ public class TrafficLightsPatternPreset {
                     || block == MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_INTEGRATION_BLACK.get()) {
                 return PAVEMENT;
             }
-            if (block == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER.get()) {
+            if (block == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER.get()
+                    || block == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER_FRAME.get()) {
                 return COUNTDOWN_TIMER;
             }
             return null;

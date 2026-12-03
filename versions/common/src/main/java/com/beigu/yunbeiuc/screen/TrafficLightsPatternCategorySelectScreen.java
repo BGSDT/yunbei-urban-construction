@@ -12,7 +12,7 @@ import net.minecraft.core.BlockPos;
 import java.util.ArrayList;
 import java.util.List;
 
-// 相位预设一级菜单：列出所有分类，选中后进入该分类管理其中的预设。
+
 
 public class TrafficLightsPatternCategorySelectScreen extends Screen {
     private static final int RIGHT_PANEL_WIDTH = 220;

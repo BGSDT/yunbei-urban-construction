@@ -8,7 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 
-// 左转待行区相位图案：按相位序号保存每个相位显示的动画图案。
+
 public class TrafficLightsWaitingAreaUpdatePacket {
     private final BlockPos pos;
     private final int[] patterns;

@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-// 轨道相位编辑界面：勾选哪些相位放行这条轨道，保存后发 RailPhaseUpdatePacket。
+
 
 public class RailPhaseScreen extends Screen {
 

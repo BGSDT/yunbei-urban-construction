@@ -20,7 +20,7 @@ import net.minecraft.core.BlockPos;
 import java.util.ArrayList;
 import java.util.List;
 
-// 相位分配预设选择界面（二级菜单）：列出所属分类下的预设，应用到点击的红绿灯所在链接组。
+
 
 public class TrafficLightsPatternSelectScreen extends Screen {
     private static final int RIGHT_PANEL_WIDTH = 220;

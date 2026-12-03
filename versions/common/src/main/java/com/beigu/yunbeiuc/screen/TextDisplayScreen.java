@@ -47,7 +47,7 @@ public class TextDisplayScreen extends Screen {
     private static final int SAVE_BTN_ROW_HEIGHT = 22;
     private static final int INFO_PANEL_WIDTH = 100;
     private static final float SCALE_DISPLAY_FACTOR = 16f;
-    /** 位移步长：默认 ±1（1/16 格），Shift ±4，Alt ±0.5。 */
+    
     private static final float POSITION_STEP = 1f;
     private static final float POSITION_ALT_STEP = 0.5f;
     private static final int MAX_LINE_TAB_WIDTH = 300;
@@ -956,10 +956,10 @@ public class TextDisplayScreen extends Screen {
         return TextLineData.SCROLL_LEFT;
     }
 
-    /**
-     * 容器名称 / 切换时间只写容器首行（容器数据由首行持有），
-     * 不再同时改写组内其他文本行的数据，避免一行修改被同步到其他文本。
-     */
+    
+
+
+
     public void applyGroupSettings(int gid, String name, int intervalMs) {
         List<Integer> members = getGroupLineIndices(gid);
         if (members.isEmpty()) return;
@@ -969,7 +969,7 @@ public class TextDisplayScreen extends Screen {
         onTextGroupEdited();
     }
 
-    /** 应用滚动容器的宽度、速度、方向设置（只写容器首行）。 */
+    
     public void applyScrollContainerSettings(int gid, float width, float height, float speed, int direction) {
         List<Integer> members = getGroupLineIndices(gid);
         if (members.isEmpty()) return;
@@ -1239,7 +1239,7 @@ public class TextDisplayScreen extends Screen {
         alignCatButton.active = activeCategory != Category.ALIGN;
     }
 
-    /** 显示数值：保留最多 3 位小数并去掉尾随 0，不做四舍五入到 1 位。 */
+    
     private static String fmt(float value) {
         String s = String.format(java.util.Locale.ROOT, "%.3f", value);
         while (s.endsWith("0") && s.indexOf('.') >= 0) s = s.substring(0, s.length() - 1);
@@ -2241,7 +2241,7 @@ public class TextDisplayScreen extends Screen {
         return true;
     }
 
-    /** 数值按钮的类型编号，与位移/旋转/缩放按钮一致。返回 -1 表示没命中。 */
+    
     private int valueButtonAt(double mouseX, double mouseY) {
         if (xButton != null && xButton.visible && xButton.isMouseOver(mouseX, mouseY)) return 0;
         if (yButton != null && yButton.visible && yButton.isMouseOver(mouseX, mouseY)) return 1;
@@ -2256,11 +2256,11 @@ public class TextDisplayScreen extends Screen {
         return -1;
     }
 
-    /**
-     * 右键点数值按钮 = 负向微调（左键为正）。
-     * 26.x 的 ButtonWidget 只把左键当有效点击，右键不会触发 onPress，
-     * 所以必须在 mouseClicked 里单独处理，否则「右键 −」就没了。
-     */
+    
+
+
+
+
     private boolean applyNegativeNudgeAt(double mouseX, double mouseY) {
         int type = valueButtonAt(mouseX, mouseY);
         if (type < 0) return false;
@@ -2307,7 +2307,7 @@ public class TextDisplayScreen extends Screen {
     private void requestDeleteLine(int idx) {
         var data = textLineWidgets.get(idx).data;
         String text = data.getText();
-        // 从图案库手动插入的图片行可随时重新插入，删除时不再二次确认
+        
         boolean userImage = !data.isBuiltin() && text.trim().startsWith("-texture ");
         boolean generated = data.isBuiltin()
                 || !CustomSignBlockEntity.extractPlaceholderKeys(text).isEmpty()
@@ -2327,10 +2327,10 @@ public class TextDisplayScreen extends Screen {
                 Text.literal("取消")));
     }
 
-    /**
-     * 删除容器首行时，把容器设置（名称/切换时间/宽度/速度/方向）交给下一行，
-     * 避免容器数据只存在于首行时被一起删掉。
-     */
+    
+
+
+
     private void preserveGroupConfigOnDelete(int idx) {
         if (idx < 0 || idx >= textLineWidgets.size()) return;
         TextLineData removed = textLineWidgets.get(idx).data;

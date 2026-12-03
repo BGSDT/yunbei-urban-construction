@@ -16,7 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-// 相位分配预设的 JSON 存储：yunbeiuc_pattern_presets.json，随客户端保存，应用时整包发给服务端。
+
 
 public class TrafficLightsPatternPresetManager {
     private static final Path PRESET_FILE = Platform.getGameFolder().resolve("yunbeiuc_pattern_presets.json");

@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// 26.x removed ChunkSerializer; chunks are read by SerializableChunkData.read.
+
 @Mixin(SerializableChunkData.class)
 public abstract class LegacyRoadStateMixin {
 

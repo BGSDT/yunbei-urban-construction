@@ -368,9 +368,9 @@ public final class TextGizmo {
             }
         }
 
-        // 26.1/26.1.2 的渲染器传的是原版 BufferSource，顶点不会自动上传。
-        // 必须在恢复深度测试【之前】提交，否则 endBatch 出来的四边形会被深度测试挡掉，
-        // 表现就是「手柄完全看不见」。
+        
+        
+        
         buffers.endBatch(net.minecraft.client.renderer.rendertype.RenderTypes.debugQuads());
 
         ApiCompat.enableDepthTest();

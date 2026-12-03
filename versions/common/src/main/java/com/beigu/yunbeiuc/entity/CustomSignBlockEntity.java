@@ -49,18 +49,18 @@ public class CustomSignBlockEntity extends BlockEntityMapper {
         return getBlockState();
     }
 
-    /**
-     * 用注册名判断方块类型。
-     *
-     * <p>旧版本（尤其 1.16.5）里直接比较方块实例 {@code getBlock() == SignBlocks.XXX.get()}
-     * 在部分加载/注册时机下不相等（注册表 supplier 与实际状态里的实例不是同一引用），
-     * 导致所有 {@code if (方块类型)} 都落到 else 分支。改用命名空间+注册名比较后跨版本稳定。</p>
-     */
+    
+
+
+
+
+
+
     protected boolean isBlockType(dev.architectury.registry.registries.RegistrySupplier<? extends net.minecraft.world.level.block.Block> supplier) {
         if (supplier == null) return false;
         net.minecraft.world.level.block.Block expectedBlock = supplier.get();
         if (expectedBlock == null) return false;
-        // blockId(Block) 在所有版本都返回统一的 Id（命名空间 + 注册名），不依赖对象引用。
+        
         com.beigu.yunbeiuc.api.resource.Id expected = VersionServices.registries().blockId(expectedBlock);
         com.beigu.yunbeiuc.api.resource.Id actual =
                 VersionServices.registries().blockId(blockStateForDefaults().getBlock());
@@ -216,9 +216,9 @@ public class CustomSignBlockEntity extends BlockEntityMapper {
         public static final int MIN_GROUP_INTERVAL_MS = 200;
         public static final int MAX_GROUP_INTERVAL_MS = 600000;
 
-        /** 容器类型：轮播（按停留时间循环显示组内文本行）。 */
+        
         public static final int CONTAINER_CAROUSEL = 0;
-        /** 容器类型：滚动（组内文本行拼接成一条，在容器宽度内循环滚动）。 */
+        
         public static final int CONTAINER_SCROLL = 1;
 
         public static final float DEFAULT_CONTAINER_WIDTH = 32f;
@@ -459,7 +459,7 @@ public class CustomSignBlockEntity extends BlockEntityMapper {
         public int getScrollDirection() { return clampScrollDirection(scrollDirection); }
         public void setScrollDirection(int dir) { this.scrollDirection = clampScrollDirection(dir); }
 
-        /** 新建/追加进容器时，从容器首行复制容器配置。 */
+        
         public void applyContainerInfoFrom(TextLineData leader) {
             if (leader == null) return;
             this.containerMode = leader.containerMode;

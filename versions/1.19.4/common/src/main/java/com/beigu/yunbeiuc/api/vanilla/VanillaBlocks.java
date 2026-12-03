@@ -2,7 +2,7 @@ package com.beigu.yunbeiuc.api.vanilla;
 
 import net.minecraft.world.level.block.Block;
 
-// Version-neutral access to vanilla blocks whose constant names changed in 26.3.
+
 public final class VanillaBlocks {
     private VanillaBlocks() {
     }

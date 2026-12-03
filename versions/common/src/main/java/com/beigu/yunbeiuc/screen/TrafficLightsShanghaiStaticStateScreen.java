@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-// 上海样式静态灯态的设置界面。
+
 
 public class TrafficLightsShanghaiStaticStateScreen extends Screen {
     private final BlockPos pos;

@@ -16,7 +16,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 
-// 简易静态灯态设置界面。
+
 
 public class TrafficLightsSimpleStaticStateScreen extends Screen {
     private final BlockPos pos;

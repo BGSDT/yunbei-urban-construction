@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// 手持本模组魔杖（普通魔杖或链接魔杖）时让 MTR 3/YMTR 也开启轨道高亮：
+
 
 @Pseudo
 @Mixin(targets = "mtr.render.RenderTrains", remap = false)

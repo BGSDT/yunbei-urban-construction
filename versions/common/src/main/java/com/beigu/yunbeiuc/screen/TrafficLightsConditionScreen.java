@@ -21,7 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-// 红绿灯附加条件设置界面：一行一个附加条件，左侧文字、右侧开关或输入框。
+
 
 public class TrafficLightsConditionScreen extends Screen {
     private static final GuiPlatform GUI = VersionServices.gui();
@@ -36,17 +36,21 @@ public class TrafficLightsConditionScreen extends Screen {
     private int numberMode = 0;
     private boolean hidePatternOnGreen = false;
     private boolean yellowFlashAlways = false;
+    private boolean blinkCountdownWithFlash = true;
+    private boolean showBusText = true;
 
     private ButtonWidget pulseButton;
     private ButtonWidget displayButton;
     private ButtonWidget numberModeButton;
     private TextFieldWidget redField;
     private TextFieldWidget greenField;
+    private ButtonWidget blinkButton;
+    private ButtonWidget busTextButton;
     private ButtonWidget hidePatternButton;
     private ButtonWidget yellowFlashButton;
 
     private static final int PANEL_WIDTH = 300;
-    private static final int PANEL_HEIGHT = 300;
+    private static final int PANEL_HEIGHT = 360;
     private static final int SCROLL_MARGIN = 10;
     private static final int RIGHT_MARGIN = 15;
     private static final int FIELD_WIDTH = 50;
@@ -58,7 +62,7 @@ public class TrafficLightsConditionScreen extends Screen {
     private int scrollOffset = 0;
 
     public TrafficLightsConditionScreen(BlockPos pos) {
-        super(Text.literal("附加条件"));
+        super(Text.literal("附加条件设置"));
         this.pos = pos;
         if (Minecraft.getInstance().level != null
                 && Minecraft.getInstance().level.getBlockEntity(pos) instanceof TrafficLightsBlockEntity be) {
@@ -69,6 +73,8 @@ public class TrafficLightsConditionScreen extends Screen {
             this.numberMode = be.getCountdownNumberMode();
             this.hidePatternOnGreen = be.isHidePatternOnGreen();
             this.yellowFlashAlways = be.isYellowFlashAlways();
+            this.blinkCountdownWithFlash = be.isBlinkCountdownWithFlash();
+            this.showBusText = be.isShowBusText();
         }
     }
 
@@ -90,7 +96,7 @@ public class TrafficLightsConditionScreen extends Screen {
         int fieldX = panelX + PANEL_WIDTH - RIGHT_MARGIN - FIELD_WIDTH;
 
         pulseButton = addTrackedButton(
-                Text.literal(pulseEnabled ? "是" : "不是"),
+                Text.literal(pulseEnabled ? "开" : "关"),
                 buttonX, 60,
                 button -> togglePulse());
 
@@ -110,7 +116,7 @@ public class TrafficLightsConditionScreen extends Screen {
                 GUI.createTextField(
                         this.textRenderer, fieldX, getPanelY() + 114,
                         FIELD_WIDTH, FIELD_HEIGHT,
-                        Text.literal("红灯起始秒数")
+                        Text.literal("红灯半显起始秒数")
                 )
         );
         tracked.add(TrackedWidget.of(redField, fieldX, 114));
@@ -123,7 +129,7 @@ public class TrafficLightsConditionScreen extends Screen {
                 GUI.createTextField(
                         this.textRenderer, fieldX, getPanelY() + 140,
                         FIELD_WIDTH, FIELD_HEIGHT,
-                        Text.literal("绿灯起始秒数")
+                        Text.literal("绿灯半显起始秒数")
                 )
         );
         tracked.add(TrackedWidget.of(greenField, fieldX, 140));
@@ -133,14 +139,24 @@ public class TrafficLightsConditionScreen extends Screen {
         greenField.active = !fullDisplay;
 
         hidePatternButton = addTrackedButton(
-                Text.literal(hidePatternOnGreen ? "是" : "不是"),
-                buttonX, 200,
+                Text.literal(hidePatternOnGreen ? "开" : "关"),
+                buttonX, 282,
                 button -> toggleHidePatternOnGreen());
 
         yellowFlashButton = addTrackedButton(
-                Text.literal(yellowFlashAlways ? "是" : "不是"),
-                buttonX, 226,
+                Text.literal(yellowFlashAlways ? "开" : "关"),
+                buttonX, 308,
                 button -> toggleYellowFlashAlways());
+
+        blinkButton = addTrackedButton(
+                Text.literal(blinkCountdownWithFlash ? "一并闪烁" : "不闪烁"),
+                buttonX, 166,
+                button -> toggleBlinkCountdown());
+
+        busTextButton = addTrackedButton(
+                Text.literal(showBusText ? "开" : "关"),
+                buttonX, 222,
+                button -> toggleShowBusText());
 
         int bottomY = PANEL_HEIGHT - 32;
         int totalWidth = BUTTON_WIDTH * 3 + BUTTON_GAP * 2;
@@ -169,7 +185,7 @@ public class TrafficLightsConditionScreen extends Screen {
         return button;
     }
 
-    // 内容高于窗口时整页可滚动；窗口足够高时保持居中并禁用滚动。
+    
     private int getPanelY() {
         if (getMaxScroll() <= 0) {
             return (this.height - PANEL_HEIGHT) / 2;
@@ -202,7 +218,7 @@ public class TrafficLightsConditionScreen extends Screen {
     private void togglePulse() {
         pulseEnabled = !pulseEnabled;
         if (pulseButton != null) {
-            GUI.setButtonMessage(pulseButton, Text.literal(pulseEnabled ? "是" : "不是"));
+            GUI.setButtonMessage(pulseButton, Text.literal(pulseEnabled ? "开" : "关"));
         }
     }
 
@@ -235,14 +251,29 @@ public class TrafficLightsConditionScreen extends Screen {
     private void toggleHidePatternOnGreen() {
         hidePatternOnGreen = !hidePatternOnGreen;
         if (hidePatternButton != null) {
-            GUI.setButtonMessage(hidePatternButton, Text.literal(hidePatternOnGreen ? "是" : "不是"));
+            GUI.setButtonMessage(hidePatternButton, Text.literal(hidePatternOnGreen ? "开" : "关"));
         }
     }
 
     private void toggleYellowFlashAlways() {
         yellowFlashAlways = !yellowFlashAlways;
         if (yellowFlashButton != null) {
-            GUI.setButtonMessage(yellowFlashButton, Text.literal(yellowFlashAlways ? "是" : "不是"));
+            GUI.setButtonMessage(yellowFlashButton, Text.literal(yellowFlashAlways ? "开" : "关"));
+        }
+    }
+
+    private void toggleBlinkCountdown() {
+        blinkCountdownWithFlash = !blinkCountdownWithFlash;
+        if (blinkButton != null) {
+            GUI.setButtonMessage(blinkButton,
+                    Text.literal(blinkCountdownWithFlash ? "一并闪烁" : "不闪烁"));
+        }
+    }
+
+    private void toggleShowBusText() {
+        showBusText = !showBusText;
+        if (busTextButton != null) {
+            GUI.setButtonMessage(busTextButton, Text.literal(showBusText ? "开" : "关"));
         }
     }
 
@@ -265,7 +296,8 @@ public class TrafficLightsConditionScreen extends Screen {
         redFrom = parseSeconds(redField, redFrom);
         greenFrom = parseSeconds(greenField, greenFrom);
         TrafficLightsCountdownUpdatePacket packet = new TrafficLightsCountdownUpdatePacket(
-                pos, fullDisplay, redFrom, greenFrom, numberMode, hidePatternOnGreen, yellowFlashAlways);
+                pos, fullDisplay, redFrom, greenFrom, numberMode, hidePatternOnGreen, yellowFlashAlways,
+                blinkCountdownWithFlash, showBusText);
         FriendlyByteBuf buf = NetworkCompat.newBuffer();
         packet.write(buf);
         NetworkCompat.sendToServer(ModMessages.UPDATE_TRAFFIC_LIGHTS_COUNTDOWN, buf);
@@ -294,14 +326,15 @@ public class TrafficLightsConditionScreen extends Screen {
                     ApiCompat.setScreen(Minecraft.getInstance(), this);
                 },
                 Text.literal("应用到全部红绿灯"),
-                Text.literal("将把当前附加条件应用到当前维度所有已加载的红绿灯，不支持该参数的类型会自动跳过。"),
+                Text.literal("将把当前设置应用到本维度所有已加载的红绿灯，不支持的类型会自动跳过。"),
                 Text.literal("确定应用"),
                 Text.literal("取消")));
     }
 
     private void sendApplyAll() {
         TrafficLightsApplyAllConditionsPacket packet = new TrafficLightsApplyAllConditionsPacket(
-                pulseEnabled, fullDisplay, redFrom, greenFrom, numberMode, hidePatternOnGreen, yellowFlashAlways);
+                pulseEnabled, fullDisplay, redFrom, greenFrom, numberMode, hidePatternOnGreen, yellowFlashAlways,
+                blinkCountdownWithFlash, showBusText);
         FriendlyByteBuf buf = NetworkCompat.newBuffer();
         packet.write(buf);
         NetworkCompat.sendToServer(ModMessages.APPLY_ALL_TRAFFIC_LIGHTS_CONDITIONS, buf);
@@ -324,7 +357,7 @@ public class TrafficLightsConditionScreen extends Screen {
         RENDER.drawCenteredText(
                 context,
                 this.textRenderer,
-                Text.literal("附加条件"),
+                Text.literal("附加条件设置"),
                 panelX + PANEL_WIDTH / 2,
                 panelY + 12,
                 0xFFCCCCCC
@@ -343,7 +376,7 @@ public class TrafficLightsConditionScreen extends Screen {
         RENDER.drawText(
                 context,
                 this.textRenderer,
-                Text.literal("脉冲启动读秒器"),
+                Text.literal("脉冲启动读秒"),
                 panelX + RIGHT_MARGIN,
                 panelY + 66,
                 0xFFAAAAAA,
@@ -353,7 +386,7 @@ public class TrafficLightsConditionScreen extends Screen {
         RENDER.drawText(
                 context,
                 this.textRenderer,
-                Text.literal("读秒显示"),
+                Text.literal("显示方式"),
                 panelX + RIGHT_MARGIN,
                 panelY + 96,
                 0xFFAAAAAA,
@@ -364,7 +397,7 @@ public class TrafficLightsConditionScreen extends Screen {
             RENDER.drawText(
                     context,
                     this.textRenderer,
-                    Text.literal("数字显示模式"),
+                    Text.literal("数字模式"),
                     panelX + RIGHT_MARGIN + 12,
                     panelY + 126,
                     0xFF888888,
@@ -374,7 +407,7 @@ public class TrafficLightsConditionScreen extends Screen {
             RENDER.drawText(
                     context,
                     this.textRenderer,
-                    Text.literal("半显红灯从（秒）"),
+                    Text.literal("红灯半显起始（秒）"),
                     panelX + RIGHT_MARGIN + 12,
                     panelY + 120,
                     0xFF888888,
@@ -384,7 +417,7 @@ public class TrafficLightsConditionScreen extends Screen {
             RENDER.drawText(
                     context,
                     this.textRenderer,
-                    Text.literal("半显绿灯从（秒）"),
+                    Text.literal("绿灯半显起始（秒）"),
                     panelX + RIGHT_MARGIN + 12,
                     panelY + 146,
                     0xFF888888,
@@ -395,9 +428,39 @@ public class TrafficLightsConditionScreen extends Screen {
         RENDER.drawText(
                 context,
                 this.textRenderer,
-                Text.literal("第二大类：整体"),
+                Text.literal("闪烁时读秒"),
                 panelX + RIGHT_MARGIN,
-                panelY + 180,
+                panelY + 172,
+                0xFFAAAAAA,
+                true
+        );
+
+        RENDER.drawText(
+                context,
+                this.textRenderer,
+                Text.literal("第二大类：显示公交字样"),
+                panelX + RIGHT_MARGIN,
+                panelY + 202,
+                0xFFFFFF00,
+                true
+        );
+
+        RENDER.drawText(
+                context,
+                this.textRenderer,
+                Text.literal("黄色红绿灯显示公交字样"),
+                panelX + RIGHT_MARGIN,
+                panelY + 228,
+                0xFFAAAAAA,
+                true
+        );
+
+        RENDER.drawText(
+                context,
+                this.textRenderer,
+                Text.literal("第三大类：整体"),
+                panelX + RIGHT_MARGIN,
+                panelY + 262,
                 0xFFFFFF00,
                 true
         );
@@ -407,7 +470,7 @@ public class TrafficLightsConditionScreen extends Screen {
                 this.textRenderer,
                 Text.literal("绿灯时隐藏图案与读秒"),
                 panelX + RIGHT_MARGIN,
-                panelY + 206,
+                panelY + 288,
                 0xFFAAAAAA,
                 true
         );
@@ -417,7 +480,7 @@ public class TrafficLightsConditionScreen extends Screen {
                 this.textRenderer,
                 Text.literal("黄闪常亮"),
                 panelX + RIGHT_MARGIN,
-                panelY + 232,
+                panelY + 314,
                 0xFFAAAAAA,
                 true
         );
@@ -430,7 +493,7 @@ public class TrafficLightsConditionScreen extends Screen {
         return false;
     }
 
-    // 记录控件的横向位置与相对面板顶部的偏移，滚动时统一重排。
+    
     private static final class TrackedWidget {
         private final ButtonWidget button;
         private final TextFieldWidget field;

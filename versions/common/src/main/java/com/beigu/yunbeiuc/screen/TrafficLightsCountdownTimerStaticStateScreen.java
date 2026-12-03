@@ -15,7 +15,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 
-// 带读秒的静态灯态设置界面。
+
 
 public class TrafficLightsCountdownTimerStaticStateScreen extends Screen {
     private final BlockPos pos;

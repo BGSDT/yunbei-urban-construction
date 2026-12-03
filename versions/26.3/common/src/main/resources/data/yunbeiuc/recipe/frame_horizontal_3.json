@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "minecraft:iron_block",
+  "result": {
+    "id": "yunbeiuc:frame_horizontal_3",
+    "count": 9
+  }
+}

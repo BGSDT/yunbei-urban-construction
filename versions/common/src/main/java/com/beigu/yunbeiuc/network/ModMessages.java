@@ -8,7 +8,7 @@ import com.beigu.yunbeiuc.api.resource.Id;
 import com.beigu.yunbeiuc.api.resource.IdAdapter;
 import com.beigu.yunbeiuc.api.network.NetworkCompat;
 
-// 本模组只有 C2S 通道，没有 S2C：客户端所需状态全部由方块实体更新包下发。
+
 public class  ModMessages {
 
     public static final Id UPDATE_FLAG = id("update_flag");

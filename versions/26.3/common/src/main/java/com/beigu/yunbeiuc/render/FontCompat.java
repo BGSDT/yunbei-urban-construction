@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix4f;
 
-// 26.3 删除了 Font#drawInBatch，改成 prepareText(...) → visit(GlyphVisitor) → render 的提交式管线；
+
 public final class FontCompat {
     private FontCompat() {
     }

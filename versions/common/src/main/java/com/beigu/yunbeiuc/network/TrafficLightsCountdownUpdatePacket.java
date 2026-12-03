@@ -16,9 +16,12 @@ public class TrafficLightsCountdownUpdatePacket {
     private final int numberMode;
     private final boolean hidePatternOnGreen;
     private final boolean yellowFlashAlways;
+    private final boolean blinkCountdownWithFlash;
+    private final boolean showBusText;
 
     public TrafficLightsCountdownUpdatePacket(BlockPos pos, boolean fullDisplay, int redFrom, int greenFrom,
-                                              int numberMode, boolean hidePatternOnGreen, boolean yellowFlashAlways) {
+                                              int numberMode, boolean hidePatternOnGreen, boolean yellowFlashAlways,
+                                              boolean blinkCountdownWithFlash, boolean showBusText) {
         this.pos = pos;
         this.fullDisplay = fullDisplay;
         this.redFrom = redFrom;
@@ -26,6 +29,8 @@ public class TrafficLightsCountdownUpdatePacket {
         this.numberMode = numberMode;
         this.hidePatternOnGreen = hidePatternOnGreen;
         this.yellowFlashAlways = yellowFlashAlways;
+        this.blinkCountdownWithFlash = blinkCountdownWithFlash;
+        this.showBusText = showBusText;
     }
 
     public TrafficLightsCountdownUpdatePacket(FriendlyByteBuf buf) {
@@ -36,6 +41,8 @@ public class TrafficLightsCountdownUpdatePacket {
         this.numberMode = buf.readVarInt();
         this.hidePatternOnGreen = buf.readBoolean();
         this.yellowFlashAlways = buf.readBoolean();
+        this.blinkCountdownWithFlash = buf.readBoolean();
+        this.showBusText = buf.readBoolean();
     }
 
     public void write(FriendlyByteBuf buf) {
@@ -46,13 +53,16 @@ public class TrafficLightsCountdownUpdatePacket {
         buf.writeVarInt(numberMode);
         buf.writeBoolean(hidePatternOnGreen);
         buf.writeBoolean(yellowFlashAlways);
+        buf.writeBoolean(blinkCountdownWithFlash);
+        buf.writeBoolean(showBusText);
     }
 
     public void apply(ServerPlayer player) {
         Level world = ApiCompat.level(player);
         if (world == null) return;
         if (world.getBlockEntity(pos) instanceof TrafficLightsBlockEntity tl) {
-            tl.setCountdownCondition(fullDisplay, redFrom, greenFrom, numberMode, hidePatternOnGreen, yellowFlashAlways);
+            tl.setCountdownCondition(fullDisplay, redFrom, greenFrom, numberMode, hidePatternOnGreen,
+                    yellowFlashAlways, blinkCountdownWithFlash, showBusText);
         }
     }
 }

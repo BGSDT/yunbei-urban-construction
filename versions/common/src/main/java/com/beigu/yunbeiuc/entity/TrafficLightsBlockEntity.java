@@ -32,17 +32,17 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
-// 红绿灯方块实体：相位时间表 + 组内轨道绑定 + 灯色/读秒的唯一数据源。
+
 
 public class TrafficLightsBlockEntity extends BlockEntityMapper {
     private static final int MAX_PHASE_INDICES = 4;
 
-    // 已加载红绿灯的弱引用索引，用于「应用到全部」。
+    
     private static final Set<TrafficLightsBlockEntity> LOADED_LIGHTS =
             Collections.newSetFromMap(new WeakHashMap<>());
 
     private List<Integer> phaseIndices = new ArrayList<>();
-    // 左转待行区专用：按相位序号配置的图案（0 全红 / 1 可进入不可左转 / 2 全绿 / -1 自动）。
+    
     private int[] waitingAreaPatterns = new int[0];
     private String groupId = null;
     private List<BlockPos> groupPositions = new ArrayList<>();
@@ -73,6 +73,8 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
     private int countdownNumberMode = 0;
     private boolean hidePatternOnGreen = false;
     private boolean yellowFlashAlways = false;
+    private boolean showBusText = true;
+    private boolean blinkCountdownWithFlash = true;
 
     private boolean showSeconds = false;
     private int fixedSeconds = 10;
@@ -92,6 +94,9 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
         if (block == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_FOGGY.get()) {
             this.directionType = DirectionType.COLOR_FLASH;
         }
+        if (block == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_GREEN_TAIPEI.get()) {
+            this.countdownFullDisplay = true;
+        }
     }
 
     public void tick() {
@@ -103,7 +108,7 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
 
         publishRailSignals();
 
-        // 黄闪常亮：不跟随相位，固定黄灯并闪烁；人行道跳过，继续正常执行。
+        
         if (yellowFlashAlways && !isPavementSignal()) {
             forceYellowFlashState();
             return;
@@ -226,7 +231,7 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
                 || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_INTEGRATION_GRAY.get()
                 || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_INTEGRATION_BLACK.get();
 
-        // 黄闪常亮：即使被同组同步调用，也只保持黄灯。
+        
         if (yellowFlashAlways && !isPavementLight) {
             forceYellowFlashState();
             return;
@@ -629,23 +634,18 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
     }
 
     public boolean setPhaseIndices(List<Integer> indices, Player player) {
-        if (phaseCount <= 0) {
-            if (player != null && !level .isClientSide()) {
-                ApiCompat.message(player, com.beigu.yunbeiuc.api.text.Text.literal("§c请先设置相位时间表！"), true);
-            }
-            return false;
-        }
         if (groupId == null) {
             if (player != null && !level .isClientSide()) {
                 ApiCompat.message(player, com.beigu.yunbeiuc.api.text.Text.literal("§c此红绿灯未链接到任何组！"), true);
             }
             return false;
         }
-        // 多相位保存：越界/重复的索引直接剔除，超出上限时截断，避免整批被拒绝导致「保存不了」。
-        int maxAllowed = Math.min(MAX_PHASE_INDICES, phaseCount);
+        
+        int effectiveCount = phaseCount > 0 ? phaseCount : MAX_PHASE_INDICES;
+        int maxAllowed = Math.min(MAX_PHASE_INDICES, effectiveCount);
         List<Integer> cleaned = new ArrayList<>();
         for (Integer index : indices) {
-            if (index == null || index < 0 || index >= phaseCount || cleaned.contains(index)) {
+            if (index == null || index < 0 || index >= effectiveCount || cleaned.contains(index)) {
                 continue;
             }
             cleaned.add(index);
@@ -663,7 +663,7 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
                 if (i > 0) sb.append(", ");
                 sb.append(cleaned.get(i) + 1);
             }
-            ApiCompat.message(player, com.beigu.yunbeiuc.api.text.Text.literal("§a相位已设置为 §6" + sb + " §7(共" + phaseCount + "个相位)"), true);
+            ApiCompat.message(player, com.beigu.yunbeiuc.api.text.Text.literal("§a相位已设置为 §6" + sb + " §7(共" + effectiveCount + "个相位)"), true);
         }
         markGroupStateDirty();
         return true;
@@ -826,14 +826,14 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
         return currentActivePhase;
     }
 
-    /** 当前相位已经过的 tick，供待行区动画时间轴使用。 */
+    
     public int getCurrentPhaseTick() {
         if (phaseTimes == null || phaseCount <= 0) return 0;
         refreshPhaseProgress();
         return Math.max(0, currentTick);
     }
 
-    /** 当前相位可供动画播放的时长（相位时长减去相位延迟），不足时由动画截断。 */
+    
     public int getCurrentPhaseActiveTicks() {
         if (phaseTimes == null || phaseCount <= 0
                 || currentActivePhase < 0 || currentActivePhase >= phaseCount) {
@@ -988,15 +988,26 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
     }
 
     public void setCountdownCondition(boolean fullDisplay, int redFrom, int greenFrom, int numberMode,
-                                      boolean hidePatternOnGreen, boolean yellowFlashAlways) {
+                                      boolean hidePatternOnGreen, boolean yellowFlashAlways,
+                                      boolean blinkCountdownWithFlash, boolean showBusText) {
         this.countdownFullDisplay = fullDisplay;
         this.halfDisplayRedFrom = Math.max(0, Math.min(300, redFrom));
         this.halfDisplayGreenFrom = Math.max(0, Math.min(300, greenFrom));
         this.countdownNumberMode = Math.max(0, Math.min(2, numberMode));
         this.hidePatternOnGreen = hidePatternOnGreen;
         this.yellowFlashAlways = yellowFlashAlways;
+        this.blinkCountdownWithFlash = blinkCountdownWithFlash;
+        this.showBusText = showBusText;
         this.lastCountdownDisplay = -1;
         markGroupStateDirty();
+    }
+
+    public boolean isBlinkCountdownWithFlash() {
+        return blinkCountdownWithFlash;
+    }
+
+    public boolean isShowBusText() {
+        return showBusText;
     }
 
     public boolean isCountdownFullDisplay() {
@@ -1019,49 +1030,60 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
         return hidePatternOnGreen;
     }
 
-    // 把附加条件应用到当前维度所有已加载的红绿灯；对方没有对应参数时跳过。
+    
     public static void applyConditionsToAll(ServerLevel serverLevel, boolean pulseEnabled, boolean fullDisplay,
                                             int redFrom, int greenFrom, int numberMode, boolean hidePatternOnGreen,
-                                            boolean yellowFlashAlways) {
+                                            boolean yellowFlashAlways, boolean blinkCountdownWithFlash,
+                                            boolean showBusText) {
         List<TrafficLightsBlockEntity> snapshot = new ArrayList<>(LOADED_LIGHTS);
         for (TrafficLightsBlockEntity light : snapshot) {
             if (light == null || light.isRemoved() || light.level != serverLevel) {
                 continue;
             }
             light.applySharedConditions(pulseEnabled, fullDisplay, redFrom, greenFrom, numberMode,
-                    hidePatternOnGreen, yellowFlashAlways);
+                    hidePatternOnGreen, yellowFlashAlways, blinkCountdownWithFlash, showBusText);
         }
     }
 
     private void applySharedConditions(boolean pulseEnabled, boolean fullDisplay, int redFrom, int greenFrom,
-                                       int numberMode, boolean hidePatternOnGreen, boolean yellowFlashAlways) {
+                                       int numberMode, boolean hidePatternOnGreen, boolean yellowFlashAlways,
+                                       boolean blinkCountdownWithFlash, boolean showBusText) {
         Block block = getBlockState().getBlock();
         boolean pavement = isPavementSignal();
         boolean countdownTimer = block == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER.get();
         boolean shanghai = block == MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_SHANGHAI.get()
                 || block == MunicipalBlocks.TRAFFIC_LIGHTS_BLACK_SHANGHAI.get();
         boolean taipei = block == MunicipalBlocks.TRAFFIC_LIGHTS_GREEN_TAIPEI.get();
+        boolean yellowLight = block == MunicipalBlocks.TRAFFIC_LIGHTS_YELLOW_VERTICAL.get();
         boolean hasCountdown = pavement || countdownTimer || shanghai || taipei;
 
-        // 绿灯隐藏图案：所有红绿灯都支持。
+        
         this.hidePatternOnGreen = hidePatternOnGreen;
 
-        // 黄闪常亮：人行道与读秒器没有这个参数，跳过。
+        if (shanghai || taipei) {
+            this.blinkCountdownWithFlash = blinkCountdownWithFlash;
+        }
+
+        if (yellowLight) {
+            this.showBusText = showBusText;
+        }
+
+        
         if (!pavement && !countdownTimer) {
             this.yellowFlashAlways = yellowFlashAlways;
         }
 
-        // 数字显示模式：所有会显示读秒的灯都支持。
+        
         if (hasCountdown) {
             this.countdownNumberMode = Math.max(0, Math.min(2, numberMode));
         }
-        // 全显 / 半显与红绿起始秒：人行道灯没有这些参数，跳过。
+        
         if (hasCountdown && !pavement) {
             this.countdownFullDisplay = fullDisplay;
             this.halfDisplayRedFrom = Math.max(0, Math.min(300, redFrom));
             this.halfDisplayGreenFrom = Math.max(0, Math.min(300, greenFrom));
         }
-        // 脉冲只有上海红绿灯支持，其余类型跳过。
+        
         if (shanghai) {
             this.pulseCountdown = pulseEnabled;
             this.pulseStartGameTime = Long.MIN_VALUE;
@@ -1071,9 +1093,9 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
         markGroupStateDirty();
     }
 
-    // 把剩余秒数格式化成读秒文本（显示屏固定两位）：
-    // mode 0 = 十位封顶 99；mode 1 = 百起步十（A0=100, A5=105, B0=110 …）；
-    // mode 2 = 十六进制两位、不补前导 0（如 120 -> 78，5 -> 5）。
+    
+    
+    
     public String formatCountdown(int seconds) {
         int value = Math.max(0, seconds);
         if (countdownNumberMode == 2) {
@@ -1090,7 +1112,7 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
         return String.valueOf(Math.min(value, 99));
     }
 
-    // 解析静态读秒输入：支持纯数字或「字母 + 个位」（A0=100, A5=105, B0=110 …）。
+    
     public static int parseCountdownInput(String text, int fallback) {
         if (text == null) {
             return fallback;
@@ -1116,7 +1138,7 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
         if (isPavementSignal()) {
             return !showSeconds;
         }
-        // 黄闪常亮时没有有效读秒，只保留灰色 88。
+        
         if (yellowFlashAlways) {
             return true;
         }
@@ -1152,12 +1174,12 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
         }
         if (displayed != lastCountdownDisplay) {
             if (countdownFullDisplay) {
-                // 全显：读秒首次出现时触发一次脉冲。
+                
                 if (lastCountdownDisplay < 0 && displayed >= 0) {
                     pulseStartGameTime = now;
                 }
             } else {
-                // 半显：脉冲跟随半显起始秒数。
+                
                 int trigger = lightState == TrafficLightsBlock.LightState.GREEN
                         ? halfDisplayGreenFrom : halfDisplayRedFrom;
                 if (displayed == trigger) {
@@ -1195,7 +1217,12 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
         this.showSeconds = NbtCompat.getBoolean(nbt, "showSeconds");
         this.fixedSeconds = nbt.contains("fixedSeconds") ? NbtCompat.getInt(nbt, "fixedSeconds") : 10;
         this.pulseCountdown = NbtCompat.getBoolean(nbt, "pulseCountdown");
-        this.countdownFullDisplay = NbtCompat.getBoolean(nbt, "countdownFullDisplay");
+        if (nbt.contains("countdownFullDisplay")) {
+            this.countdownFullDisplay = NbtCompat.getBoolean(nbt, "countdownFullDisplay");
+        } else {
+            this.countdownFullDisplay = getBlockState().getBlock()
+                    == MunicipalBlocks.TRAFFIC_LIGHTS_GREEN_TAIPEI.get();
+        }
         this.halfDisplayRedFrom = nbt.contains("halfDisplayRedFrom") ? NbtCompat.getInt(nbt, "halfDisplayRedFrom") : 15;
         this.halfDisplayGreenFrom = nbt.contains("halfDisplayGreenFrom") ? NbtCompat.getInt(nbt, "halfDisplayGreenFrom") : 15;
         this.countdownNumberMode = nbt.contains("countdownNumberMode")
@@ -1203,6 +1230,9 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
                 : (NbtCompat.getBoolean(nbt, "hexCountdown") ? 2 : 0);
         this.hidePatternOnGreen = NbtCompat.getBoolean(nbt, "hidePatternOnGreen");
         this.yellowFlashAlways = NbtCompat.getBoolean(nbt, "yellowFlashAlways");
+        this.showBusText = nbt.contains("showBusText") ? NbtCompat.getBoolean(nbt, "showBusText") : true;
+        this.blinkCountdownWithFlash = nbt.contains("blinkCountdownWithFlash")
+                ? NbtCompat.getBoolean(nbt, "blinkCountdownWithFlash") : true;
 
         if (nbt.contains("phaseTimes")) {
             this.phaseTimes = NbtCompat.getIntArray(nbt, "phaseTimes");
@@ -1272,6 +1302,8 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
         nbt.putInt("countdownNumberMode", this.countdownNumberMode);
         nbt.putBoolean("hidePatternOnGreen", this.hidePatternOnGreen);
         nbt.putBoolean("yellowFlashAlways", this.yellowFlashAlways);
+        nbt.putBoolean("showBusText", this.showBusText);
+        nbt.putBoolean("blinkCountdownWithFlash", this.blinkCountdownWithFlash);
 
         if (groupId != null) {
             nbt.putString("groupId", groupId);

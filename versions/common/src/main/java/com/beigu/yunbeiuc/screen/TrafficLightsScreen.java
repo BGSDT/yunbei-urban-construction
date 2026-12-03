@@ -13,6 +13,8 @@ import com.beigu.yunbeiuc.network.ModMessages;
 import com.beigu.yunbeiuc.network.TrafficLightsCountdownUpdatePacket;
 import com.beigu.yunbeiuc.network.TrafficLightsUpdatePacket;
 import com.beigu.yunbeiuc.network.TrafficLightsMountTypeUpdatePacket;
+import com.beigu.yunbeiuc.network.TrafficLightsWaitingAreaUpdatePacket;
+import com.beigu.yunbeiuc.util.WaitingAreaTurnLeftAnimation;
 import dev.architectury.networking.NetworkManager;
 import io.netty.buffer.Unpooled;
 import net.minecraft.world.level.block.Block;
@@ -29,17 +31,23 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 
-// 红绿灯主设置界面：相位时长、灯位方向分配、相位勾选，面板固定 200×340。
+
 
 public class TrafficLightsScreen extends Screen {
     private final BlockPos pos;
     private final TrafficLightsBlockEntity blockEntity;
     private final boolean isPavement;
     private final boolean isCountdownTimer;
+    private final boolean isWaitingArea;
 
     private final List<DirectionOption> options;
     private DirectionListWidget listWidget;
     private DirectionOption selectedOption;
+
+    private PhaseListWidget phaseListWidget;
+    private final List<PhaseOption> phaseOptions = new ArrayList<>();
+    private int selectedPhase;
+    private int[] waitingAreaPatterns = new int[0];
 
     private List<Integer> phaseIndices;
     private int phaseCount;
@@ -75,6 +83,8 @@ public class TrafficLightsScreen extends Screen {
     private TrafficLightsBlock.MountType pendingMountType;
 
     private static final int RIGHT_PANEL_WIDTH = 200;
+    private static final int WA_BUTTON_START_Y = 40;
+    private static final int WA_BUTTON_ROW_HEIGHT = 26;
     private static final int MAX_PHASE_SLIDERS = 4;
     private static final int PHASE_SLIDER_START_Y = 68;
     private static final int PHASE_SLIDER_ROW_HEIGHT = 28;
@@ -95,10 +105,13 @@ public class TrafficLightsScreen extends Screen {
                 || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_GREEN_TAIPEI.get()
                 || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_INTEGRATION_GRAY.get()
                 || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_INTEGRATION_BLACK.get();
-        this.isCountdownTimer = currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER.get();
+        this.isCountdownTimer = currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER.get()
+                || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER_FRAME.get();
+        this.isWaitingArea = currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get();
 
         this.phaseCount = blockEntity.getPhaseCount();
         if (this.phaseCount <= 0) this.phaseCount = 4;
+        this.waitingAreaPatterns = loadWaitingAreaPatterns(blockEntity, this.phaseCount);
         this.phaseIndices = new ArrayList<>(blockEntity.getPhaseIndices());
         if (this.phaseIndices.isEmpty()) {
             this.phaseIndices.add(0);
@@ -143,6 +156,9 @@ public class TrafficLightsScreen extends Screen {
                 }
                 this.phaseCount = entity.getPhaseCount();
                 if (this.phaseCount <= 0) this.phaseCount = 4;
+                if (isWaitingArea) {
+                    this.waitingAreaPatterns = loadWaitingAreaPatterns(entity, this.phaseCount);
+                }
             }
         }
         this.phaseIndicesInitialized = true;
@@ -151,22 +167,42 @@ public class TrafficLightsScreen extends Screen {
 
         if (!isPavement && !isCountdownTimer) {
             int listWidth = this.width / 3;
-            this.listWidget = new DirectionListWidget(
-                    this.client,
-                    listWidth,
-                    this.height,
-                    40,
-                    this.height - 60,
-                    30,
-                    this.options,
-                    this::setSelectedOption
-            );
-            this.addDrawableChild(this.listWidget);
+            if (isWaitingArea) {
+                phaseOptions.clear();
+                for (int i = 0; i < phaseCount; i++) {
+                    PhaseOption option = new PhaseOption(i, patternColor(i));
+                    option.selected = i == selectedPhase;
+                    phaseOptions.add(option);
+                }
+                this.phaseListWidget = new PhaseListWidget(
+                        this.client,
+                        listWidth,
+                        this.height,
+                        40,
+                        this.height - 60,
+                        30,
+                        phaseOptions,
+                        this::setSelectedPhase
+                );
+                this.addDrawableChild(this.phaseListWidget);
+            } else {
+                this.listWidget = new DirectionListWidget(
+                        this.client,
+                        listWidth,
+                        this.height,
+                        40,
+                        this.height - 60,
+                        30,
+                        this.options,
+                        this::setSelectedOption
+                );
+                this.addDrawableChild(this.listWidget);
+            }
 
             int rightAreaX = this.width / 3;
             int rightAreaWidth = this.width * 2 / 3;
             panelX = rightAreaX + (rightAreaWidth - RIGHT_PANEL_WIDTH) / 2;
-            panelY = (this.height - getTrafficPanelHeight()) / 2;
+            panelY = (this.height - (isWaitingArea ? getWaitingAreaPanelHeight() : getTrafficPanelHeight())) / 2;
         } else {
             panelX = (this.width - RIGHT_PANEL_WIDTH) / 2;
             panelY = (this.height - (isPavement ? getPanelHeight() : getTrafficPanelHeight())) / 2;
@@ -175,7 +211,7 @@ public class TrafficLightsScreen extends Screen {
         this.panelX = panelX;
         this.panelY = panelY;
 
-        if (phaseCount > 1) {
+        if (!isWaitingArea && phaseCount > 1) {
             rebuildPhaseSliders();
         }
 
@@ -235,7 +271,28 @@ public class TrafficLightsScreen extends Screen {
             );
         }
 
-        int buttonsYOffset = isPavement ? getPavementButtonsYOffset() : getButtonsYOffset();
+        if (isWaitingArea) {
+            int startY = panelY + WA_BUTTON_START_Y;
+            int[] patternValues = {
+                    WaitingAreaTurnLeftAnimation.PATTERN_RED,
+                    WaitingAreaTurnLeftAnimation.PATTERN_ENTER,
+                    WaitingAreaTurnLeftAnimation.PATTERN_GREEN
+            };
+            for (int i = 0; i < patternValues.length; i++) {
+                final int patternValue = patternValues[i];
+                this.addDrawableChild(
+                        ButtonWidget.builderCompat(
+                                Text.literal(WaitingAreaTurnLeftAnimation.patternLabel(patternValue)),
+                                b -> setPhasePattern(patternValue))
+                                .dimensions(panelX + 20, startY + i * WA_BUTTON_ROW_HEIGHT, RIGHT_PANEL_WIDTH - 40, 20)
+                                .build()
+                );
+            }
+        }
+
+        int buttonsYOffset = isPavement ? getPavementButtonsYOffset()
+                : isWaitingArea ? getWaitingAreaButtonsYOffset()
+                : getButtonsYOffset();
 
         int buttonW = 81;
         int buttonGap = 8;
@@ -254,11 +311,14 @@ public class TrafficLightsScreen extends Screen {
                         .build()
         );
 
-        patternPresetButton = this.addDrawableChild(
-                ButtonWidget.builderCompat(Text.literal("相位预设"), button -> openPatternSelectScreen())
-                        .dimensions(colLeft, panelY + buttonsYOffset + 25, buttonW, 20)
-                        .build()
-        );
+        if (!isWaitingArea) {
+            patternPresetButton = this.addDrawableChild(
+                    ButtonWidget.builderCompat(Text.literal("相位预设"),
+                                    button -> openPatternSelectScreen())
+                            .dimensions(colLeft, panelY + buttonsYOffset + 25, buttonW, 20)
+                            .build()
+            );
+        }
 
         if (timingButton != null) {
             this.remove(timingButton);
@@ -286,7 +346,7 @@ public class TrafficLightsScreen extends Screen {
             );
         }
 
-        if (!isPavement && !isCountdownTimer) {
+        if (!isPavement && !isCountdownTimer && !isWaitingArea) {
             this.addDrawableChild(
                     ButtonWidget.builderCompat(Text.literal("附加条件"), button -> openConditionScreen())
                             .dimensions(colLeft, panelY + buttonsYOffset + 75, buttonW * 2 + buttonGap, 20)
@@ -343,7 +403,8 @@ public class TrafficLightsScreen extends Screen {
             this.remove(patternPresetButton);
         }
         patternPresetButton = this.addDrawableChild(
-                ButtonWidget.builderCompat(Text.literal("相位预设"), button -> openPatternSelectScreen())
+                ButtonWidget.builderCompat(Text.literal("相位预设"),
+                                button -> openPatternSelectScreen())
                         .dimensions(colLeft, panelY + buttonsYOffset + 25, buttonW, 20)
                         .build()
         );
@@ -427,7 +488,9 @@ public class TrafficLightsScreen extends Screen {
         TrafficLightsCountdownUpdatePacket packet = new TrafficLightsCountdownUpdatePacket(
                 pos, countdownFullDisplay, countdownRedFrom, countdownGreenFrom,
                 countdownNumberMode, blockEntity != null && blockEntity.isHidePatternOnGreen(),
-                blockEntity != null && blockEntity.isYellowFlashAlways());
+                blockEntity != null && blockEntity.isYellowFlashAlways(),
+                blockEntity == null || blockEntity.isBlinkCountdownWithFlash(),
+                blockEntity != null && blockEntity.isShowBusText());
         FriendlyByteBuf buf = NetworkCompat.newBuffer();
         packet.write(buf);
         NetworkCompat.sendToServer(ModMessages.UPDATE_TRAFFIC_LIGHTS_COUNTDOWN, buf);
@@ -464,7 +527,7 @@ public class TrafficLightsScreen extends Screen {
         return patternButtonY + 20 + PAVEMENT_BOTTOM_MARGIN;
     }
 
-    // 相位条按实际数量占位，默认 1 条，面板高度随之收缩。
+    
     private int getSliderRows() {
         return Math.max(1, Math.min(phaseIndices.size(), MAX_PHASE_SLIDERS));
     }
@@ -475,6 +538,23 @@ public class TrafficLightsScreen extends Screen {
 
     private int getButtonsYOffset() {
         return getPreviewYOffset() + PREVIEW_SIZE + 15;
+    }
+
+    private int getWaitingAreaButtonsYOffset() {
+        return WA_BUTTON_START_Y + 3 * WA_BUTTON_ROW_HEIGHT + 8;
+    }
+
+    private int getWaitingAreaPanelHeight() {
+        return getWaitingAreaButtonsYOffset() + 70 + PANEL_BOTTOM_MARGIN;
+    }
+
+    private static int[] loadWaitingAreaPatterns(TrafficLightsBlockEntity entity, int count) {
+        int[] patterns = new int[count];
+        int[] stored = entity != null ? entity.getWaitingAreaPatterns() : new int[0];
+        for (int i = 0; i < count; i++) {
+            patterns[i] = i < stored.length ? stored[i] : WaitingAreaTurnLeftAnimation.PATTERN_AUTO;
+        }
+        return patterns;
     }
 
     private int getTrafficPanelHeight() {
@@ -492,6 +572,48 @@ public class TrafficLightsScreen extends Screen {
         ApiCompat.setScreen(Minecraft.getInstance(), new TrafficLightsPatternCategorySelectScreen(pos));
     }
 
+    private void setSelectedPhase(PhaseOption option) {
+        this.selectedPhase = option.index;
+        for (PhaseOption entry : phaseOptions) {
+            entry.selected = entry.index == this.selectedPhase;
+        }
+    }
+
+    private int patternColor(int index) {
+        int value = index >= 0 && index < waitingAreaPatterns.length
+                ? waitingAreaPatterns[index] : WaitingAreaTurnLeftAnimation.PATTERN_AUTO;
+        return switch (value) {
+            case WaitingAreaTurnLeftAnimation.PATTERN_RED -> 0xFF0000;
+            case WaitingAreaTurnLeftAnimation.PATTERN_ENTER -> 0xFEB300;
+            case WaitingAreaTurnLeftAnimation.PATTERN_GREEN -> 0x2FD899;
+            default -> 0x888888;
+        };
+    }
+
+    private void setPhasePattern(int pattern) {
+        if (selectedPhase < 0 || selectedPhase >= waitingAreaPatterns.length) return;
+        waitingAreaPatterns[selectedPhase] = pattern;
+        if (selectedPhase < phaseOptions.size()) {
+            phaseOptions.get(selectedPhase).color = patternColor(selectedPhase);
+        }
+        syncWaitingAreaPatterns();
+    }
+
+    private void syncWaitingAreaPatterns() {
+        int[] toSave = new int[phaseCount];
+        for (int i = 0; i < phaseCount; i++) {
+            toSave[i] = i < waitingAreaPatterns.length
+                    ? waitingAreaPatterns[i] : WaitingAreaTurnLeftAnimation.PATTERN_AUTO;
+        }
+        if (blockEntity != null) {
+            blockEntity.setWaitingAreaPatterns(toSave);
+        }
+        TrafficLightsWaitingAreaUpdatePacket packet = new TrafficLightsWaitingAreaUpdatePacket(pos, toSave);
+        FriendlyByteBuf buf = NetworkCompat.newBuffer();
+        packet.write(buf);
+        NetworkCompat.sendToServer(ModMessages.UPDATE_TRAFFIC_LIGHTS_WAITING_AREA, buf);
+    }
+
     private void openConditionScreen() {
         ApiCompat.setScreen(Minecraft.getInstance(), new TrafficLightsConditionScreen(pos));
     }
@@ -502,7 +624,7 @@ public class TrafficLightsScreen extends Screen {
 
         int panelX, panelY;
 
-        if (!isPavement && !isCountdownTimer) {
+        if (!isPavement && !isCountdownTimer && !isWaitingArea) {
             int listAreaWidth = this.width / 3;
             int rightAreaX = this.width / 3;
             int rightAreaWidth = this.width * 2 / 3;
@@ -527,6 +649,20 @@ public class TrafficLightsScreen extends Screen {
                         0xFFFFFF
                 );
             }
+        } else if (isWaitingArea) {
+            int listAreaWidth = this.width / 3;
+            int rightAreaX = this.width / 3;
+            int rightAreaWidth = this.width * 2 / 3;
+            panelX = rightAreaX + (rightAreaWidth - RIGHT_PANEL_WIDTH) / 2;
+            panelY = (this.height - getWaitingAreaPanelHeight()) / 2;
+
+            context.drawCenteredTextWithShadow(
+                    this.textRenderer,
+                    Text.translatable("text.yunbeiuc.traffic_lights.title"),
+                    listAreaWidth / 2,
+                    10,
+                    0xFFFFFF
+            );
         } else {
             panelX = (this.width - RIGHT_PANEL_WIDTH) / 2;
             panelY = (this.height - (isPavement ? getPanelHeight() : getTrafficPanelHeight())) / 2;
@@ -540,7 +676,9 @@ public class TrafficLightsScreen extends Screen {
             );
         }
 
-        int panelHeight = isPavement ? getPanelHeight() : getTrafficPanelHeight();
+        int panelHeight = isPavement ? getPanelHeight()
+                : isWaitingArea ? getWaitingAreaPanelHeight()
+                : getTrafficPanelHeight();
         context.fill(panelX, panelY, panelX + RIGHT_PANEL_WIDTH, panelY + panelHeight, 0xAA333333);
         context.drawBorder(panelX, panelY, RIGHT_PANEL_WIDTH, panelHeight, 0xFFCCCCCC);
 
@@ -552,20 +690,29 @@ public class TrafficLightsScreen extends Screen {
                 0xFFCCCCCC
         );
 
-        context.drawTextWithShadow(
-                this.textRenderer,
-                Text.translatable("text.yunbeiuc.traffic_lights.phase_label"),
-                panelX + 20, panelY + 42,
-                0xFFAAAAAA
-        );
+        if (isWaitingArea) {
+            context.drawTextWithShadow(
+                    this.textRenderer,
+                    Text.literal("相位 " + (selectedPhase + 1) + " 图案"),
+                    panelX + 20, panelY + 28,
+                    0xFFAAAAAA
+            );
+        } else {
+            context.drawTextWithShadow(
+                    this.textRenderer,
+                    Text.translatable("text.yunbeiuc.traffic_lights.phase_label"),
+                    panelX + 20, panelY + 42,
+                    0xFFAAAAAA
+            );
 
-        context.drawTextWithShadow(
-                this.textRenderer,
-                Text.translatable("text.yunbeiuc.traffic_lights.phase_value",
-                        formatPhaseIndicesText(), phaseCount),
-                panelX + 20, panelY + 52,
-                0xFFFFFF00
-        );
+            context.drawTextWithShadow(
+                    this.textRenderer,
+                    Text.translatable("text.yunbeiuc.traffic_lights.phase_value",
+                            formatPhaseIndicesText(), phaseCount),
+                    panelX + 20, panelY + 52,
+                    0xFFFFFF00
+            );
+        }
 
         if (isCountdownTimer) {
             int rowY = panelY + getPreviewYOffset();
@@ -598,7 +745,7 @@ public class TrafficLightsScreen extends Screen {
             }
         }
 
-        if (!isPavement && !isCountdownTimer && selectedOption != null) {
+        if (!isPavement && !isCountdownTimer && !isWaitingArea && selectedOption != null) {
             int previewSize = PREVIEW_SIZE;
             int previewX = panelX + 10;
             int previewY = panelY + getPreviewYOffset();
@@ -660,11 +807,15 @@ public class TrafficLightsScreen extends Screen {
                 sendCountdownCondition();
             }
 
-            TrafficLightsUpdatePacket packet =
-                    new TrafficLightsUpdatePacket(pos, phaseIndicesArray, selectedDirection, finalDisplayMode, finalThreshold, showSeconds);
-            FriendlyByteBuf buf = NetworkCompat.newBuffer();
-            packet.write(buf);
-            NetworkCompat.sendToServer(ModMessages.UPDATE_TRAFFIC_LIGHTS, buf);
+            if (isWaitingArea) {
+                syncWaitingAreaPatterns();
+            } else {
+                TrafficLightsUpdatePacket packet =
+                        new TrafficLightsUpdatePacket(pos, phaseIndicesArray, selectedDirection, finalDisplayMode, finalThreshold, showSeconds);
+                FriendlyByteBuf buf = NetworkCompat.newBuffer();
+                packet.write(buf);
+                NetworkCompat.sendToServer(ModMessages.UPDATE_TRAFFIC_LIGHTS, buf);
+            }
 
             if (pendingMountType != null && blockEntity != null && blockEntity.getBlockState().hasProperty(TrafficLightsBlock.TYPE)) {
                 TrafficLightsBlock.MountType currentType = blockEntity.getBlockState().getValue(TrafficLightsBlock.TYPE);
@@ -739,7 +890,7 @@ public class TrafficLightsScreen extends Screen {
         }
     }
 
-    // 与相位预设里的相位选择一致的页面，确认或取消后回到当前界面。
+    
     private void openPhaseSelectScreen() {
         ApiCompat.setScreen(Minecraft.getInstance(), new TrafficLightsPhaseMultiSelectScreen(
                 this,
@@ -900,6 +1051,34 @@ public class TrafficLightsScreen extends Screen {
                 case COLOR_FLASH -> 0xFFAA00;
                 case SLOW_FLASH -> 0xFFCC00;
             };
+        }
+    }
+
+    private static class PhaseOption {
+        private final int index;
+        private boolean selected;
+        private int color;
+
+        private PhaseOption(int index, int color) {
+            this.index = index;
+            this.color = color;
+        }
+
+        public boolean isSelected() {
+            return selected;
+        }
+
+        public int getColor() {
+            return color;
+        }
+    }
+
+    private class PhaseListWidget extends AbstractOptionListWidget<PhaseOption> {
+        public PhaseListWidget(Minecraft client, int width, int height, int top, int bottom, int itemHeight,
+                               List<PhaseOption> entries, Consumer<PhaseOption> onSelect) {
+            super(client, width, height, top, bottom, itemHeight, entries,
+                    PhaseOption::isSelected, onSelect,
+                    option -> Text.literal("相位 " + (option.index + 1)), PhaseOption::getColor);
         }
     }
 

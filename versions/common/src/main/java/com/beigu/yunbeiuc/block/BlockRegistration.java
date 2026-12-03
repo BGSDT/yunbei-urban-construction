@@ -7,7 +7,7 @@ import net.minecraft.world.level.block.Block;
 
 import java.util.function.Supplier;
 
-// 26.x requires the block id stamped onto its properties before construction.
+
 public final class BlockRegistration {
     private BlockRegistration() {
     }

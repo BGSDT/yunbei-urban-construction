@@ -10,7 +10,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
-// Small version-neutral wrappers for entity / interaction APIs that 26.x renamed.
+
 public final class ApiCompat {
     private ApiCompat() {
     }

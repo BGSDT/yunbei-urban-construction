@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "minecraft:iron_block",
+  "result": {
+    "id": "yunbeiuc:traffic_lights_countdown_timer_frame",
+    "count": 9
+  }
+}

@@ -12,7 +12,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 
-// Base class for the mod's block entity renderers. 26.x split rendering into extract/submit, so this
+
 public abstract class BlockEntityRendererCompat<T extends BlockEntity>
         implements BlockEntityRenderer<T, TextDisplayRenderState> {
 

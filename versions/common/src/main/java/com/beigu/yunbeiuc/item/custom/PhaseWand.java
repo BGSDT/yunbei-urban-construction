@@ -22,7 +22,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-// 普通魔杖：手持显示周围所有已组轨道的高亮线，瞄准轨道右键开 RailPhaseScreen。
+
 
 public class PhaseWand extends ItemCompat {
 

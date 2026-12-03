@@ -13,7 +13,7 @@ import net.minecraft.world.level.Level;
 import java.util.ArrayList;
 import java.util.List;
 
-// C2S：把相位分配预设应用到点击的红绿灯所在链接组；服务端做「完美嵌入」校验，全部匹配才写入。
+
 
 public class TrafficLightsPatternApplyPacket {
     private final BlockPos pos;

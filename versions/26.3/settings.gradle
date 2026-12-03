@@ -28,9 +28,9 @@ dependencyResolutionManagement {
 
 rootProject.name = '26.3'
 
-// Minecraft 26.x ships an unobfuscated jar and Mojang no longer publishes ProGuard
-// mappings, so there is no intermediary/remap step: :common is a plain Loom
-// "no-remap" project and the platform jars pack its output directly.
+
+
+
 include 'common'
 include 'fabric'
 include 'neoforge'

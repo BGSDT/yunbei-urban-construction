@@ -31,7 +31,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
-// 红绿灯方块实体渲染：灯珠/图案/读秒文字，手持魔杖时额外画「方向 + 相位 x / n」悬浮字。
+
 
 public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<TrafficLightsBlockEntity> {
     private Font textRenderer;
@@ -55,16 +55,18 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
     private float getZOffset(TrafficLightsBlock.MountType mountType, Block currentBlock) {
         if (isWarningCrossingBlock(currentBlock)) return WARNING_CROSSING_PATTERN_Z;
         if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_GREEN_TAIPEI.get()) return 0.16f;
+        if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_FRAME.get()) return 0.15f;
+        if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER_FRAME.get()) return 0.15f;
         if (mountType == TrafficLightsBlock.MountType.POLE) {
             if (isPavementBlock(currentBlock)) return -0.46f;
             else if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_FOGGY.get()) return -0.75f;
-            else if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER.get()) return -0.74f;
+            else if ((currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER.get() || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER_FRAME.get())) return -0.74f;
             else return -0.53f;
         }
         if (mountType == TrafficLightsBlock.MountType.SIMPLE) {
             if (isPavementBlock(currentBlock)) return -0.33f;
             else if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_FOGGY.get()) return -0.43f;
-            else if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER.get()) return -0.35f;
+            else if ((currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER.get() || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER_FRAME.get())) return -0.35f;
             else return -0.33f;
         }
         return -0.53f;
@@ -148,7 +150,7 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
         boolean pulseHidden = entity.isCountdownPulseHidden();
         boolean hideOnGreen = entity.isHidePatternOnGreen()
                 && type == TrafficLightsBlock.LightState.GREEN;
-        if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER.get()){
+        if ((currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER.get() || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER_FRAME.get())){
             renderText(entity, matrices, vertexConsumers, light, facing, type, mountType, currentBlock, pulseHidden, hideOnGreen);
             return;
         } else if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_SHANGHAI.get() ||
@@ -159,6 +161,7 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
         if (!hideOnGreen && !(entity.isYellowFlashAlways() && ((System.currentTimeMillis() / 500) % 2 == 0))) {
             renderLogo(matrices, vertexConsumers, light, overlay, facing, directiontype, type, currentBlock, mountType);
         }
+        renderBusText(entity, matrices, vertexConsumers, light, facing, type, currentBlock, mountType);
 
         if (isPavementBlock(currentBlock) && entity.isShowSeconds()) {
             renderPavementSeconds(entity, matrices, vertexConsumers, light, facing, type, mountType, currentBlock, pulseHidden || hideOnGreen);
@@ -403,7 +406,9 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
             y = 0;
             z = getZOffset(mountType, currentBlock);
         } else if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_HORIZONTAL.get() ||
-                currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_BLACK_HORIZONTAL.get()) {
+                currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_BLACK_HORIZONTAL.get()
+                || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_ROUND_HORIZONTAL.get()
+                || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_FRAME.get()) {
             x = switch (lightState) {
                 case RED -> -7.75f / 16f;
                 case GREEN -> 7.75f / 16f;
@@ -417,7 +422,8 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
                 default -> 3.85f / 16f;
             };
             z = getZOffset(mountType, currentBlock);
-        } else if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_VERTICAL.get() ||
+        } else if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_VERTICAL.get()
+                || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_ROUND_VERTICAL.get() ||
                 currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_BLACK_VERTICAL.get() ||
                 currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_YELLOW_VERTICAL.get() ||
                 currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_SHANGHAI.get() ||
@@ -443,7 +449,7 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
         matrices.popPose();
     }
 
-    // 左转待行区：整块面板贴逐帧动画，帧由 WaitingAreaTurnLeftAnimation 按 LIGHT_STATE 选择（含相位切换过渡）。
+    
     private void renderWaitingArea(TrafficLightsBlockEntity entity, PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay,
                                    Direction facing, TrafficLightsBlock.LightState lightState, TrafficLightsBlock.MountType mountType) {
         int waitingPhase = entity.getActivePhase();
@@ -456,10 +462,10 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
             return;
         }
 
-        // 面板 z 位置随模型：墙装 15.2/16，立柱装 20.95/16；渲染本地 -Z 为正面。
+        
         float z = mountType == TrafficLightsBlock.MountType.POLE ? 0.5f - 20.95f / 16f : 0.5f - 15.2f / 16f;
-        float halfWidth = 7f / 16f;
-        float halfHeight = 12f / 16f;
+        float halfWidth = 8.75f / 16f;
+        float halfHeight = 8.75f / 16f;
 
         matrices.pushPose();
         matrices.translate(0.5, 0.5, 0.5);
@@ -500,7 +506,7 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
 
         String directionText = getDirectionText(entity.getDirectionType());
         if (isPavementBlock(currentBlock)) directionText = "人行道";
-        if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER.get()) directionText = "倒计时器";
+        if ((currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER.get() || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER_FRAME.get())) directionText = "倒计时器";
         String phaseText;
         List<Integer> phaseIndices = new ArrayList<>(entity.getPhaseIndices());
         Collections.sort(phaseIndices);
@@ -589,7 +595,8 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
         matrices.translate(0.5, 0.5, 0.5);
         matrices.mulPose(Vector3f.YP.rotationDegrees(-facing.toYRot()));
 
-        float scaleValue = 0.085f;
+        float scaleValue = currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER_FRAME.get()
+                ? 0.055f : 0.085f;
         matrices.translate(0.5f, 0.0f, getZOffset(mountType, currentBlock));
         matrices.scale(scaleValue, -scaleValue, scaleValue);
 
@@ -627,6 +634,48 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
                 "ds_digital",
                 1,
                 1.4f
+        );
+
+        matrices.popPose();
+    }
+
+    private void renderBusText(TrafficLightsBlockEntity entity, PoseStack matrices, MultiBufferSource vertexConsumers, int light, Direction facing, TrafficLightsBlock.LightState lightState, Block currentBlock, TrafficLightsBlock.MountType mountType) {
+        if (currentBlock != MunicipalBlocks.TRAFFIC_LIGHTS_YELLOW_VERTICAL.get()) {
+            return;
+        }
+        if (!entity.isShowBusText()) {
+            return;
+        }
+        if (lightState == TrafficLightsBlock.LightState.YELLOW) {
+            return;
+        }
+
+        int color = switch (lightState) {
+            case RED -> 0xFF0000;
+            case GREEN -> 0x2FD899;
+            default -> 0xFFFFFF;
+        };
+
+        matrices.pushPose();
+        matrices.translate(0.5, 0.5, 0.5);
+        matrices.mulPose(Vector3f.YP.rotationDegrees(-facing.toYRot()));
+        matrices.translate(0f, 0f, getZOffset(mountType, currentBlock) + 0.01f);
+        float busScale = 0.028f;
+        matrices.scale(busScale * 0.75f, -busScale, busScale);
+
+        String text = "公交";
+        int width = textRenderer().width(text);
+        textRenderer().drawInBatch(
+                Text.literal(text),
+                -width / 2f,
+                -4f,
+                color,
+                false,
+                matrices.last().pose(),
+                vertexConsumers,
+                false,
+                0,
+                light
         );
 
         matrices.popPose();
@@ -685,10 +734,13 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
         );
 
         if (!isPavement && (pulseHidden || hideOnGreen
-                || lightState == TrafficLightsBlock.LightState.GRAY
+                || (lightState == TrafficLightsBlock.LightState.GRAY && entity.isBlinkCountdownWithFlash())
                 || entity.shouldHideCountdown(remaining, lightState == TrafficLightsBlock.LightState.RED))) {
             matrices.popPose();
             return;
+        }
+        if (lightState == TrafficLightsBlock.LightState.GRAY) {
+            color = 0x2FD899;
         }
 
         matrices.translate(0f, 0.0f, 0.01f);

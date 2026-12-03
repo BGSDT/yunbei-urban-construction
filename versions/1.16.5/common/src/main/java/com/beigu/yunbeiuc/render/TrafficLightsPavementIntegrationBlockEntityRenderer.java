@@ -21,7 +21,7 @@ import net.minecraft.core.Direction;
 import com.mojang.math.Vector3f;
 import com.mojang.math.Matrix4f;
 
-// 人行道一体化红绿灯渲染器：与人行横道信号灯同一套灯色与读秒显示。
+
 
 public class TrafficLightsPavementIntegrationBlockEntityRenderer extends BlockEntityRendererCompat<TrafficLightsPavementIntegrationBlockEntity> {
 

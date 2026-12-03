@@ -23,7 +23,7 @@ import net.minecraft.core.BlockPos;
 import java.util.ArrayList;
 import java.util.List;
 
-// 相位时间表设置界面：编辑相位数量与每个相位的时长。
+
 
 public class TrafficLightsTimingScreen extends Screen {
     private static final GuiPlatform GUI = VersionServices.gui();

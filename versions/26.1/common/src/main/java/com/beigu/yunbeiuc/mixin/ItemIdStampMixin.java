@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// Minecraft 26.x requires Item.Properties to carry the registry id before construction; the shared registration helpers stamp it here for every item.
+
 @Mixin(Item.class)
 public abstract class ItemIdStampMixin {
 

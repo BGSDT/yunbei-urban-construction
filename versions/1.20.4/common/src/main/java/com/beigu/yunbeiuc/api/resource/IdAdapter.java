@@ -2,7 +2,7 @@ package com.beigu.yunbeiuc.api.resource;
 
 import net.minecraft.resources.ResourceLocation;
 
-// Bridges the version-neutral {@link Id} to this Minecraft version's identifier type.
+
 public final class IdAdapter {
     private IdAdapter() {
     }

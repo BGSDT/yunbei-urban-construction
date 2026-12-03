@@ -3,7 +3,7 @@ package com.beigu.yunbeiuc.entity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.BlockPos;
 
-// 人行道一体化红绿灯方块实体：继承 TrafficLightsBlockEntity，复用全部功能。
+
 
 public class TrafficLightsPavementIntegrationBlockEntity extends TrafficLightsBlockEntity {
 

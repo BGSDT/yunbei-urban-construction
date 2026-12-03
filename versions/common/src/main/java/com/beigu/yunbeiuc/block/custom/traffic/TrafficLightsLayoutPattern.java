@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-// 一种可识别的红绿灯组布局方案：判断成员是否符合特定几何/数量特征，符合则自动分配 directionType 与 phaseIndices。
+
 
 public interface TrafficLightsLayoutPattern {
     boolean tryApply(Level world, List<TrafficLightsBlockEntity> members, List<BlockPos> positions, int phaseCount, @Nullable Player notifyPlayer);

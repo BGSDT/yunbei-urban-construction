@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-// 「图片」选择界面：先选命名空间（原版 / 本模组 / 其它模组与资源包），
+
 public class TexturePickerScreen extends Screen {
 
     private static final String PNG = ".png";

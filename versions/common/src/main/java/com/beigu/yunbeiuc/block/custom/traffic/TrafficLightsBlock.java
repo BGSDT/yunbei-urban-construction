@@ -44,7 +44,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-// 红绿灯方块：MOUNT（安装方式，驱动模型与图案/读秒的 z 偏移）、LIGHT_STATE、TYPE 等状态都在这里。
+
 
 public class TrafficLightsBlock extends TickingEntityBlock {
 
@@ -53,7 +53,7 @@ public class TrafficLightsBlock extends TickingEntityBlock {
     private static final VoxelShape SHAPE_S = Block.box(0, 4, 8, 16, 12, 16);
     private static final VoxelShape SHAPE_W = Block.box(0, 4, 0, 8, 12, 16);
 
-    // 左转待行区：整块竖牌位于方块一侧，高度超出方块上下边界。
+    
     private static final VoxelShape WAITING_AREA_N = Block.box(1, -4, 15, 15, 20, 16);
     private static final VoxelShape WAITING_AREA_S = Block.box(1, -4, 0, 15, 20, 1);
     private static final VoxelShape WAITING_AREA_E = Block.box(0, -4, 1, 1, 20, 15);
@@ -84,6 +84,14 @@ public class TrafficLightsBlock extends TickingEntityBlock {
     private static final VoxelShape COUNTDOWN_E = Block.box(7.75, 2, 0, 16, 16, 16);
     private static final VoxelShape COUNTDOWN_W = Block.box(0, 2, 0, 8.25, 16, 16);
 
+    private static final VoxelShape LIGHT_FRAME_N = Block.box(0, 2, 1.75, 16, 14, 9.25);
+    private static final VoxelShape LIGHT_FRAME_S = Block.box(0, 2, 6.75, 16, 14, 14.25);
+    private static final VoxelShape LIGHT_FRAME_E = Block.box(6.75, 2, 0, 14.25, 14, 16);
+    private static final VoxelShape LIGHT_FRAME_W = Block.box(1.75, 2, 0, 9.25, 14, 16);
+
+    private static final VoxelShape COUNTDOWN_FRAME_N = Block.box(0, 2, 6.75, 16, 14, 9.25);
+    private static final VoxelShape COUNTDOWN_FRAME_E = Block.box(6.75, 2, 0, 9.25, 14, 16);
+
     public static final Property<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<LightState> LIGHT_STATE = EnumProperty.create("light_state", LightState.class);
     public static final EnumProperty<MountType> TYPE = EnumProperty.create("type", MountType.class);
@@ -97,10 +105,18 @@ public class TrafficLightsBlock extends TickingEntityBlock {
         );
     }
 
+    public static int lightLevelFor(BlockState state) {
+        return switch (state.getValue(LIGHT_STATE)) {
+            case RED -> 10;
+            case YELLOW -> 12;
+            case GREEN -> 15;
+            default -> 5;
+        };
+    }
+
     @Override
     public void appendHoverTextCompat(ItemStack stack, List<Component> tooltip, TooltipFlag options) {
         tooltip.add(Text.translatable("block.yunbeiuc.traffic_lights.tooltip"));
-        tooltip.add(Text.translatable("block.yunbeiuc.traffic_lights.tooltip.auto_detect"));
     }
 
     private static boolean isNamed(Block block, String name) {
@@ -115,6 +131,7 @@ public class TrafficLightsBlock extends TickingEntityBlock {
         if (isNamed(block, "traffic_lights_gray_vertical")
                 || isNamed(block, "traffic_lights_black_vertical")
                 || isNamed(block, "traffic_lights_yellow_vertical")
+                || isNamed(block, "traffic_lights_gray_round_vertical")
                 || isNamed(block, "traffic_lights_gray_shanghai")
                 || isNamed(block, "traffic_lights_black_shanghai")) {
             north = VERTICAL_N;
@@ -123,6 +140,7 @@ public class TrafficLightsBlock extends TickingEntityBlock {
             west = VERTICAL_W;
         } else if (isNamed(block, "traffic_lights_gray_horizontal")
                 || isNamed(block, "traffic_lights_black_horizontal")
+                || isNamed(block, "traffic_lights_gray_round_horizontal")
                 || isNamed(block, "traffic_lights_green_taipei")) {
             north = HORIZONTAL_N;
             south = HORIZONTAL_S;
@@ -153,6 +171,16 @@ public class TrafficLightsBlock extends TickingEntityBlock {
             south = WAITING_AREA_S;
             east = WAITING_AREA_E;
             west = WAITING_AREA_W;
+        } else if (isNamed(block, "traffic_lights_frame")) {
+            north = LIGHT_FRAME_N;
+            south = LIGHT_FRAME_S;
+            east = LIGHT_FRAME_E;
+            west = LIGHT_FRAME_W;
+        } else if (isNamed(block, "traffic_lights_countdown_timer_frame")) {
+            north = COUNTDOWN_FRAME_N;
+            south = COUNTDOWN_FRAME_N;
+            east = COUNTDOWN_FRAME_E;
+            west = COUNTDOWN_FRAME_E;
         }
 
         return switch (state.getValue(FACING)) {
@@ -265,10 +293,6 @@ public class TrafficLightsBlock extends TickingEntityBlock {
 
         if (heldItem.getItem() == ModItems.WAND.get()) {
             if (world .isClientSide()) {
-                if (isNamed(state.getBlock(), "traffic_lights_waiting_area_turn_left")) {
-                    openWaitingAreaScreen(pos);
-                    return ApiCompat.sidedSuccess(true);
-                }
                 BlockEntity blockEntity = world.getBlockEntity(pos);
                 if (blockEntity instanceof TrafficLightsBlockEntity trafficLightsBE) {
                     if (!trafficLightsBE.isInGroup()) {
@@ -289,11 +313,6 @@ public class TrafficLightsBlock extends TickingEntityBlock {
     }
 
     @Environment(EnvType.CLIENT)
-    private void openWaitingAreaScreen(BlockPos pos) {
-        ApiCompat.setScreen(Minecraft.getInstance(), new com.beigu.yunbeiuc.screen.TrafficLightsWaitingAreaScreen(pos));
-    }
-
-    @Environment(EnvType.CLIENT)
     private void openDisplayScreen(BlockPos pos) {
         ApiCompat.setScreen(Minecraft.getInstance(), new TrafficLightsScreen(pos));
     }
@@ -303,7 +322,8 @@ public class TrafficLightsBlock extends TickingEntityBlock {
         BlockEntity blockEntity = Minecraft.getInstance().level.getBlockEntity(pos);
         if (blockEntity instanceof TrafficLightsBlockEntity tl) {
             Block currentBlock = tl.getBlockState().getBlock();
-            boolean isCountdownTimer = isNamed(currentBlock, "traffic_lights_countdown_timer");
+            boolean isCountdownTimer = isNamed(currentBlock, "traffic_lights_countdown_timer")
+                    || isNamed(currentBlock, "traffic_lights_countdown_timer_frame");
             boolean isShanghai = isNamed(currentBlock, "traffic_lights_gray_shanghai")
                     || isNamed(currentBlock, "traffic_lights_black_shanghai")
                     || isNamed(currentBlock, "traffic_lights_green_taipei");

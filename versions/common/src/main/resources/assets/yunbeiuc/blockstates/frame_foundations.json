@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": {"model": "yunbeiuc:block/frame_foundations", "y": 0},
+    "facing=east": {"model": "yunbeiuc:block/frame_foundations", "y": 90},
+    "facing=south": {"model": "yunbeiuc:block/frame_foundations", "y": 180},
+    "facing=west": {"model": "yunbeiuc:block/frame_foundations", "y": 270}
+  }
+}

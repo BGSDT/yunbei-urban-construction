@@ -1,6 +1,6 @@
 package com.beigu.yunbeiuc.api.input;
 
-// Version-neutral key constants; 26.3 dropped LWJGL GLFW for SDL, so these are the hardcoded GLFW values.
+
 public final class Keys {
     private Keys() {
     }

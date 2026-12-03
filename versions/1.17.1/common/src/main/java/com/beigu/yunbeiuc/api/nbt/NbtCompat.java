@@ -3,7 +3,7 @@ package com.beigu.yunbeiuc.api.nbt;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 
-// Version-neutral NBT readers; 1.21.5 made CompoundTag getters return Optional, so shared code still compiles.
+
 public final class NbtCompat {
     private NbtCompat() {
     }

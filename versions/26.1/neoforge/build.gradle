@@ -1,7 +1,7 @@
 dependencies {
     neoForge "net.neoforged:neoforge:$rootProject.neoforge_version"
 
-    // Architectury API. This is optional, and you can comment it out if you don't need it.
+    
     implementation "dev.architectury:architectury-neoforge:$rootProject.architectury_api_version"
 }
 

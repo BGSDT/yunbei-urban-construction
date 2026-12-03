@@ -10,7 +10,7 @@ import com.beigu.yunbeiuc.api.resource.IdAdapter;
 import java.util.EnumMap;
 import java.util.Map;
 
-// 方向列表条目图标：DirectionType -> textures/block/lights/*_red.png。
+
 
 public final class TrafficLightsDirectionIcons {
     private static final Map<TrafficLightsBlockEntity.DirectionType, AbstractOptionListWidget.Icon> ICONS = new EnumMap<>(TrafficLightsBlockEntity.DirectionType.class);

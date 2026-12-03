@@ -27,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 
-// 手持「轨道魔杖」（普通魔杖或链接魔杖）时画周围所有已组轨道的高亮线与「相位 x」标签（客户端）。
+
 
 public final class RailPhaseWandRenderer {
 

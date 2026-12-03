@@ -38,7 +38,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
-// 人行道一体化红绿灯方块：相位/图案逻辑与 TrafficLightsBlock 同一套，只是模型与贴图不同。
+
 
 public class TrafficLightsPavementIntegrationBlock extends TrafficLightsBlock {
 

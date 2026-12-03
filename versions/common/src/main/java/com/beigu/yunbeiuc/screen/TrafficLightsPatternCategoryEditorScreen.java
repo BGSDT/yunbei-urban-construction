@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 
 import java.util.Random;
 
-// 新建分类弹窗：名称输入 + 颜色色块，只用于新建，不支持编辑已有分类。
+
 
 public class TrafficLightsPatternCategoryEditorScreen extends Screen {
     private static final Random RANDOM = new Random();

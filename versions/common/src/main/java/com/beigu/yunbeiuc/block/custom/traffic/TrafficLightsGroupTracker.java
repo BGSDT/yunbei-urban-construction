@@ -8,7 +8,7 @@ import net.minecraft.world.level.Level;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-// 暂存「即将被移除」的红绿灯方块实体：1.20.1 的 setBlockState 在 onRemove 之前就把方块实体移除了，
+
 
 public final class TrafficLightsGroupTracker {
 

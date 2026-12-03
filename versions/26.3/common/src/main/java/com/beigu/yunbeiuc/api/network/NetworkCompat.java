@@ -15,7 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.HashMap;
 import java.util.Map;
 
-// 26.3 网络适配：对外保持「频道 Id + FriendlyByteBuf」旧接口，对内翻译成 Architectury 22 的强类型 RawC2SPayload，按频道分发。
+
 public final class NetworkCompat {
     private NetworkCompat() {
     }

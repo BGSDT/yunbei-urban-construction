@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// 1.21.1：read 带 PoiManager + RegionStorageInfo。
+
 @Mixin(ChunkSerializer.class)
 public class LegacyRoadStateMixin {
 

@@ -10,7 +10,7 @@ import org.joml.Matrix4f;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-// Collects immediate-mode vertex writes and replays them through SubmitNodeCollector at the end of the frame (26.x renderers no longer receive a MultiBufferSource).
+
 public final class DeferredGeometry implements MultiBufferSource.BufferSource {
     private static final PoseStack IDENTITY = new PoseStack();
 

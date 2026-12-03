@@ -11,9 +11,9 @@ allprojects {
 }
 
 subprojects {
-    // Minecraft 26.x ships an unobfuscated jar and Mojang no longer publishes ProGuard
-    // mappings, so Loom runs in "no-remap" mode: sources are compiled straight against
-    // the vanilla class names and no remapJar is produced.
+    
+    
+    
     apply plugin: 'dev.architectury.loom-no-remap'
     apply plugin: 'maven-publish'
 
@@ -52,17 +52,17 @@ subprojects {
         minecraft "net.minecraft:minecraft:$rootProject.minecraft_version"
     }
 
-    // The :common project compiles two source trees:
-    //   * versions/common        - the shared tree, identical for all Minecraft versions
-    //   * versions/<ver>/common  - the version specific api/render/screen shims
-    // The platform projects only compile their own entry points and pack :common's
-    // output into their jar (there is no remap step to do it for us in 26.x).
+    
+    
+    
+    
+    
     if (project.name == 'common') {
         dependencies {
-            // Fabric Loader is only used for the @Environment annotation (it is remapped away
-            // on NeoForge); no other loader classes are referenced from the shared tree.
+            
+            
             implementation "net.fabricmc:fabric-loader:$rootProject.fabric_loader_version"
-            // Architectury API (DeferredRegister / NetworkManager / Platform).
+            
             implementation "dev.architectury:architectury:$rootProject.architectury_api_version"
         }
 
@@ -77,10 +77,10 @@ subprojects {
             implementation project(':common')
         }
 
-        // In a dev run the mod resource pack is built from the platform project's own resources
-        // directory, so the shared tree's assets/data must be copied into it as well. The jar task
-        // below already packs :common's output with DuplicatesStrategy.EXCLUDE, so nothing is
-        // duplicated in the shipped jar.
+        
+        
+        
+        
         sourceSets {
             main {
                 resources.srcDir "$rootProject.projectDir/../common/src/main/resources"
@@ -98,7 +98,7 @@ subprojects {
     java {
         withSourcesJar()
 
-        // Minecraft 26.x ships Java 25 class files.
+        
         toolchain {
             languageVersion = JavaLanguageVersion.of(25)
         }
@@ -109,7 +109,7 @@ subprojects {
 
     tasks.withType(JavaCompile).configureEach {
         it.options.release = 25
-        // Emit all compiler diagnostics so the full migration error set is visible.
+        
         it.options.compilerArgs.add('-Xmaxerrs')
         it.options.compilerArgs.add('4000')
     }

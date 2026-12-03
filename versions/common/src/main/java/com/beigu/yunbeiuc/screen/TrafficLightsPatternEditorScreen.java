@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
-// 相位分配预设编辑器：编辑预设成员的方位/类型与相位勾选。
+
 
 public class TrafficLightsPatternEditorScreen extends Screen {
     private static final Random RANDOM = new Random();
@@ -293,7 +293,7 @@ public class TrafficLightsPatternEditorScreen extends Screen {
         preset.setCategory(category);
         TrafficLightsPatternPresetManager.addPreset(preset);
         if (returnPos != null && previousScreen != null) {
-            // 保存后回到预设列表；预设列表的返回目标继续指向进入它之前的页面，避免重复叠一层列表。
+            
             Screen backTarget = previousScreen instanceof TrafficLightsPatternSelectScreen list
                     ? list.getPreviousScreen() : previousScreen;
             ApiCompat.setScreen(Minecraft.getInstance(),

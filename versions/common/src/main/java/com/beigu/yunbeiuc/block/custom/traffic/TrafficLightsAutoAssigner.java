@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-// 相位组自动分配入口，已禁用（现改用预设分配）。
+
 
 public class TrafficLightsAutoAssigner {
     private static final List<TrafficLightsLayoutPattern> PATTERNS = List.of();

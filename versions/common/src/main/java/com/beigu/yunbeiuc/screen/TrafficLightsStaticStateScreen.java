@@ -20,7 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-// 静态灯态设置界面（基类）：每盏灯固定显示某种颜色，不参与相位轮转。
+
 
 public class TrafficLightsStaticStateScreen extends Screen {
     private final BlockPos pos;
@@ -75,7 +75,9 @@ public class TrafficLightsStaticStateScreen extends Screen {
                 || currentBlock == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_BLACK.get()
                 || currentBlock == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_GREEN_TAIPEI.get();
 
-        if (!isPavement) {
+        boolean isWaitingArea = currentBlock == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get();
+
+        if (!isPavement && !isWaitingArea) {
             int listWidth = this.width / 3;
             this.listWidget = new DirectionListWidget(
                     this.client,
@@ -111,6 +113,25 @@ public class TrafficLightsStaticStateScreen extends Screen {
                     ButtonWidget.builderCompat(Text.translatable("text.yunbeiuc.traffic_lights_static_state.color.green"),
                                     button -> this.selectedColor = TrafficLightsBlock.LightState.GREEN)
                             .dimensions(panelX + 20, colorButtonY + 25, 160, 20)
+                            .build()
+            );
+        } else if (isWaitingArea) {
+            this.addDrawableChild(
+                    ButtonWidget.builderCompat(Text.literal("全红"),
+                                    button -> this.selectedColor = TrafficLightsBlock.LightState.RED)
+                            .dimensions(panelX + 20, colorButtonY, 160, 20)
+                            .build()
+            );
+            this.addDrawableChild(
+                    ButtonWidget.builderCompat(Text.literal("可进入不可左转"),
+                                    button -> this.selectedColor = TrafficLightsBlock.LightState.YELLOW)
+                            .dimensions(panelX + 20, colorButtonY + 25, 160, 20)
+                            .build()
+            );
+            this.addDrawableChild(
+                    ButtonWidget.builderCompat(Text.literal("全绿"),
+                                    button -> this.selectedColor = TrafficLightsBlock.LightState.GREEN)
+                            .dimensions(panelX + 20, colorButtonY + 50, 160, 20)
                             .build()
             );
         } else {
@@ -173,7 +194,9 @@ public class TrafficLightsStaticStateScreen extends Screen {
                 || currentBlock == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_BLACK.get()
                 || currentBlock == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_GREEN_TAIPEI.get();
 
-        if (!isPavement) {
+        boolean isWaitingArea = currentBlock == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get();
+
+        if (!isPavement && !isWaitingArea) {
             int listAreaWidth = this.width / 3;
 
             context.drawCenteredTextWithShadow(

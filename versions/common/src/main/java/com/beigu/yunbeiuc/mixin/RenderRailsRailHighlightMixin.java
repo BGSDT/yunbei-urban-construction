@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// 手持本模组魔杖时让 MTR 4 也开启轨道高亮：注入 RenderRails#isHoldingRailRelated。
+
 
 @Pseudo
 @Mixin(targets = {"org.mtr.render.RenderRails", "org.mtr.mod.render.RenderRails"}, remap = false)

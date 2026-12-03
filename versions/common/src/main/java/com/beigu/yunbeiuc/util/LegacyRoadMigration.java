@@ -7,7 +7,7 @@ import net.minecraft.nbt.ListTag;
 
 import java.util.Set;
 
-// 旧存档道路方块迁移：把 facing 属性改写成 axis / mirrored。
+
 public final class LegacyRoadMigration {
 
     private static final Set<String> AXIS_ROADS = Set.of(

@@ -10,9 +10,9 @@ import net.minecraft.client.gui.screens.ConfirmScreen;
 
 import java.util.List;
 
-// 「轮播容器 / 滚动容器」设置页面。
-// 轮播容器：设置名称、每行停留时间（切换时间），并可增删容器内文本行。
-// 滚动容器：设置名称、容器宽度、滚动速度、滚动方向，容器内文本行按顺序拼接后循环滚动。
+
+
+
 public class TextGroupSettingsScreen extends Screen {
 
     private static final int PANEL_MAX_WIDTH = 360;

@@ -29,7 +29,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-// 链接魔杖：组网 + 轨道链接一次做完 —— 右键红绿灯组网、右键两个轨道节点记轨道、Shift+右键成组。
+
 
 public class LinkWand extends ItemCompat {
 

@@ -12,7 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-// 客户端相位组锚点索引：魔杖上不存「我在哪一组」，改为从世界里现查。
+
 
 public final class ClientRailGroupIndex {
 
