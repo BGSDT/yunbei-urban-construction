@@ -49,6 +49,7 @@ public final class YunbeiUrbanConstructionFabricClient implements ClientModIniti
         BlockRenderLayerMap.INSTANCE.putBlock(MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_INTEGRATION_GRAY.get(), RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_INTEGRATION_BLACK.get(), RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get(), RenderType.cutout());
+        BlockRenderLayerMap.INSTANCE.putBlock(MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_STRAIGHT.get(), RenderType.cutout());
 
         BlockRenderLayerMap.INSTANCE.putBlock(MunicipalBlocks.CORNER_GUARD_BLACK.get(), RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MunicipalBlocks.CORNER_GUARD_BLACK_LEFT.get(), RenderType.cutout());

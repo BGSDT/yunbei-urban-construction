@@ -53,6 +53,7 @@ public class YunbeiUrbanConstructionForgeClient {
             RenderTypeRegistry.register(cutout, MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_INTEGRATION_GRAY.get());
             RenderTypeRegistry.register(cutout, MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_INTEGRATION_BLACK.get());
             RenderTypeRegistry.register(cutout, MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get());
+            RenderTypeRegistry.register(cutout, MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_STRAIGHT.get());
 
             RenderTypeRegistry.register(cutout, MunicipalBlocks.CORNER_GUARD_BLACK.get());
             RenderTypeRegistry.register(cutout, MunicipalBlocks.CORNER_GUARD_BLACK_LEFT.get());

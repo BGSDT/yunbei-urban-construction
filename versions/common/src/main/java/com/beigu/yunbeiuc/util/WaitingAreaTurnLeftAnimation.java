@@ -35,6 +35,10 @@ public final class WaitingAreaTurnLeftAnimation {
         return "自动(跟随灯色)";
     }
 
+    public static String statusLabel(int pattern, TrafficLightsBlock.LightState lightState) {
+        return patternLabel(resolvePattern(pattern, lightState));
+    }
+
     public static int nextPattern(int pattern) {
         if (pattern == PATTERN_AUTO) {
             return PATTERN_RED;

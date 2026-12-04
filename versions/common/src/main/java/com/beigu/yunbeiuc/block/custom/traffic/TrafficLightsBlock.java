@@ -140,6 +140,7 @@ public class TrafficLightsBlock extends TickingEntityBlock {
             west = VERTICAL_W;
         } else if (isNamed(block, "traffic_lights_gray_horizontal")
                 || isNamed(block, "traffic_lights_black_horizontal")
+                || isNamed(block, "traffic_lights_yellow_horizontal")
                 || isNamed(block, "traffic_lights_gray_round_horizontal")
                 || isNamed(block, "traffic_lights_green_taipei")) {
             north = HORIZONTAL_N;
@@ -166,7 +167,8 @@ public class TrafficLightsBlock extends TickingEntityBlock {
             south = COUNTDOWN_S;
             east = COUNTDOWN_E;
             west = COUNTDOWN_W;
-        } else if (isNamed(block, "traffic_lights_waiting_area_turn_left")) {
+        } else if (isNamed(block, "traffic_lights_waiting_area_turn_left")
+                || isNamed(block, "traffic_lights_waiting_area_straight")) {
             north = WAITING_AREA_N;
             south = WAITING_AREA_S;
             east = WAITING_AREA_E;

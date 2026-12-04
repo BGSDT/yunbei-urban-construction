@@ -1054,7 +1054,8 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
         boolean shanghai = block == MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_SHANGHAI.get()
                 || block == MunicipalBlocks.TRAFFIC_LIGHTS_BLACK_SHANGHAI.get();
         boolean taipei = block == MunicipalBlocks.TRAFFIC_LIGHTS_GREEN_TAIPEI.get();
-        boolean yellowLight = block == MunicipalBlocks.TRAFFIC_LIGHTS_YELLOW_VERTICAL.get();
+        boolean yellowLight = block == MunicipalBlocks.TRAFFIC_LIGHTS_YELLOW_VERTICAL.get()
+                || block == MunicipalBlocks.TRAFFIC_LIGHTS_YELLOW_HORIZONTAL.get();
         boolean hasCountdown = pavement || countdownTimer || shanghai || taipei;
 
         

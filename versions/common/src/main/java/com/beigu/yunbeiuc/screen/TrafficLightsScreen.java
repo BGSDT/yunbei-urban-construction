@@ -15,6 +15,7 @@ import com.beigu.yunbeiuc.network.TrafficLightsUpdatePacket;
 import com.beigu.yunbeiuc.network.TrafficLightsMountTypeUpdatePacket;
 import com.beigu.yunbeiuc.network.TrafficLightsWaitingAreaUpdatePacket;
 import com.beigu.yunbeiuc.util.WaitingAreaTurnLeftAnimation;
+import com.beigu.yunbeiuc.util.WaitingAreaStraightAnimation;
 import dev.architectury.networking.NetworkManager;
 import io.netty.buffer.Unpooled;
 import net.minecraft.world.level.block.Block;
@@ -39,6 +40,7 @@ public class TrafficLightsScreen extends Screen {
     private final boolean isPavement;
     private final boolean isCountdownTimer;
     private final boolean isWaitingArea;
+    private final boolean isStraightWaitingArea;
 
     private final List<DirectionOption> options;
     private DirectionListWidget listWidget;
@@ -107,7 +109,9 @@ public class TrafficLightsScreen extends Screen {
                 || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_INTEGRATION_BLACK.get();
         this.isCountdownTimer = currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER.get()
                 || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER_FRAME.get();
-        this.isWaitingArea = currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get();
+        this.isStraightWaitingArea = currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_STRAIGHT.get();
+        this.isWaitingArea = currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get()
+                || this.isStraightWaitingArea;
 
         this.phaseCount = blockEntity.getPhaseCount();
         if (this.phaseCount <= 0) this.phaseCount = 4;
@@ -282,7 +286,9 @@ public class TrafficLightsScreen extends Screen {
                 final int patternValue = patternValues[i];
                 this.addDrawableChild(
                         ButtonWidget.builderCompat(
-                                Text.literal(WaitingAreaTurnLeftAnimation.patternLabel(patternValue)),
+                                Text.literal(isStraightWaitingArea
+                                        ? WaitingAreaStraightAnimation.patternLabel(patternValue)
+                                        : WaitingAreaTurnLeftAnimation.patternLabel(patternValue)),
                                 b -> setPhasePattern(patternValue))
                                 .dimensions(panelX + 20, startY + i * WA_BUTTON_ROW_HEIGHT, RIGHT_PANEL_WIDTH - 40, 20)
                                 .build()

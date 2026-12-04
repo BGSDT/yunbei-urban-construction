@@ -128,6 +128,7 @@ public class ModItems {
     public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_GRAY_VERTICAL = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_VERTICAL);
     public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_BLACK_VERTICAL = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_BLACK_VERTICAL);
     public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_YELLOW_VERTICAL = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_YELLOW_VERTICAL);
+    public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_YELLOW_HORIZONTAL = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_YELLOW_HORIZONTAL);
     public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_GRAY_HORIZONTAL = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_HORIZONTAL);
     public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_GRAY_ROUND_VERTICAL = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_ROUND_VERTICAL);
     public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_GRAY_ROUND_HORIZONTAL = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_ROUND_HORIZONTAL);
@@ -147,6 +148,7 @@ public class ModItems {
     public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_GREEN_TAIPEI = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_GREEN_TAIPEI);
     public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_PAVEMENT_GREEN_TAIPEI = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_GREEN_TAIPEI);
     public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT);
+    public static final RegistrySupplier<Item> TRAFFIC_LIGHTS_WAITING_AREA_STRAIGHT = municipal(MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_STRAIGHT);
     public static final RegistrySupplier<Item> TRAFFIC_CONE = municipal(MunicipalBlocks.TRAFFIC_CONE);
     public static final RegistrySupplier<Item> ROAD_COLLISION_BARREL = municipal(MunicipalBlocks.ROAD_COLLISION_BARREL);
     public static final RegistrySupplier<Item> WATER_SAFETY_BARRIER_RED = municipal(MunicipalBlocks.WATER_SAFETY_BARRIER_RED);

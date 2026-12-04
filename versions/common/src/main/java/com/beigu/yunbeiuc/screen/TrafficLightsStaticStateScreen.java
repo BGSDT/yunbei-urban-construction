@@ -75,7 +75,9 @@ public class TrafficLightsStaticStateScreen extends Screen {
                 || currentBlock == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_BLACK.get()
                 || currentBlock == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_GREEN_TAIPEI.get();
 
-        boolean isWaitingArea = currentBlock == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get();
+        boolean isWaitingAreaStraight = currentBlock == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_STRAIGHT.get();
+        boolean isWaitingArea = currentBlock == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get()
+                || isWaitingAreaStraight;
 
         if (!isPavement && !isWaitingArea) {
             int listWidth = this.width / 3;
@@ -123,7 +125,7 @@ public class TrafficLightsStaticStateScreen extends Screen {
                             .build()
             );
             this.addDrawableChild(
-                    ButtonWidget.builderCompat(Text.literal("可进入不可左转"),
+                    ButtonWidget.builderCompat(Text.literal(isWaitingAreaStraight ? "可进入不可直行" : "可进入不可左转"),
                                     button -> this.selectedColor = TrafficLightsBlock.LightState.YELLOW)
                             .dimensions(panelX + 20, colorButtonY + 25, 160, 20)
                             .build()
@@ -194,7 +196,8 @@ public class TrafficLightsStaticStateScreen extends Screen {
                 || currentBlock == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_BLACK.get()
                 || currentBlock == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_GREEN_TAIPEI.get();
 
-        boolean isWaitingArea = currentBlock == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get();
+        boolean isWaitingArea = currentBlock == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get()
+                || currentBlock == com.beigu.yunbeiuc.block.MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_STRAIGHT.get();
 
         if (!isPavement && !isWaitingArea) {
             int listAreaWidth = this.width / 3;

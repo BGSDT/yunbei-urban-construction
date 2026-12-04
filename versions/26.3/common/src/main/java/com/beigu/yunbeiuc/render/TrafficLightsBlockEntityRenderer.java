@@ -4,6 +4,7 @@ import com.beigu.yunbeiuc.api.ApiCompat;
 import com.beigu.yunbeiuc.api.resource.Id;
 import com.beigu.yunbeiuc.api.resource.IdAdapter;
 import com.beigu.yunbeiuc.util.WaitingAreaTurnLeftAnimation;
+import com.beigu.yunbeiuc.util.WaitingAreaStraightAnimation;
 
 import com.beigu.yunbeiuc.YunbeiUrbanConstruction;
 import com.beigu.yunbeiuc.block.MunicipalBlocks;
@@ -137,7 +138,8 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
         TrafficLightsBlock.MountType mountType = TrafficLightsBlock.resolveMountType(entity.getLevel(), entity.getBlockPos(), entity.getBlockState());
         Block currentBlock = entity.getBlockState().getBlock();
         renderPhaseText(entity, matrices, vertexConsumers, light, currentBlock);
-        if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get()) {
+        if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get()
+                || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_STRAIGHT.get()) {
             renderWaitingArea(entity, matrices, vertexConsumers, light, overlay, facing, type, mountType);
             return;
         }
@@ -401,6 +403,7 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
             z = getZOffset(mountType, currentBlock);
         } else if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_HORIZONTAL.get() ||
                 currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_BLACK_HORIZONTAL.get()
+                || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_YELLOW_HORIZONTAL.get()
                 || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_ROUND_HORIZONTAL.get()
                 || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_FRAME.get()) {
             x = switch (lightState) {
@@ -451,7 +454,10 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
         boolean waitingCycle = waitingPhase >= 0 && entity.isCycleActive();
         int waitingTick = entity.getCurrentPhaseTick();
         int waitingActiveTicks = entity.getCurrentPhaseActiveTicks();
-        Id frameId = WaitingAreaTurnLeftAnimation.frame(waitingPattern, lightState, waitingTick, waitingCycle, waitingActiveTicks);
+        boolean straight = entity.getBlockState().getBlock() == MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_STRAIGHT.get();
+        Id frameId = straight
+                ? WaitingAreaStraightAnimation.frame(waitingPattern, lightState, waitingTick, waitingCycle, waitingActiveTicks)
+                : WaitingAreaTurnLeftAnimation.frame(waitingPattern, lightState, waitingTick, waitingCycle, waitingActiveTicks);
         if (frameId == null) {
             return;
         }
@@ -502,13 +508,22 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
         if (isPavementBlock(currentBlock)) directionText = "人行道";
         if ((currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER.get() || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER_FRAME.get())) directionText = "倒计时器";
         String phaseText;
-        List<Integer> phaseIndices = new ArrayList<>(entity.getPhaseIndices());
-        Collections.sort(phaseIndices);
-        if (phaseIndices.isEmpty()) {
-            phaseText = "相位: - / " + entity.getPhaseCount();
+        if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get()
+                || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_STRAIGHT.get()) {
+            TrafficLightsBlock.LightState lightState = entity.getBlockState().getValue(TrafficLightsBlock.LIGHT_STATE);
+            int waitingPattern = entity.getWaitingAreaPattern(entity.getActivePhase());
+            phaseText = "状态: " + (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_STRAIGHT.get()
+                    ? WaitingAreaStraightAnimation.statusLabel(waitingPattern, lightState)
+                    : WaitingAreaTurnLeftAnimation.statusLabel(waitingPattern, lightState));
         } else {
-            String joined = phaseIndices.stream().map(i -> String.valueOf(i + 1)).collect(Collectors.joining(","));
-            phaseText = "相位: " + joined + " / " + entity.getPhaseCount();
+            List<Integer> phaseIndices = new ArrayList<>(entity.getPhaseIndices());
+            Collections.sort(phaseIndices);
+            if (phaseIndices.isEmpty()) {
+                phaseText = "相位: - / " + entity.getPhaseCount();
+            } else {
+                String joined = phaseIndices.stream().map(i -> String.valueOf(i + 1)).collect(Collectors.joining(","));
+                phaseText = "相位: " + joined + " / " + entity.getPhaseCount();
+            }
         }
 
         int directionWidth = textRenderer.width(directionText);
@@ -590,8 +605,10 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
         matrices.mulPose(new org.joml.Matrix4f().rotation(Axis.YP.rotationDegrees(-facing.toYRot())));
 
         float scaleValue = currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER_FRAME.get()
-                ? 0.055f : 0.085f;
-        matrices.translate(0.5f, 0.0f, getZOffset(mountType, currentBlock));
+                ? 0.045f : 0.085f;
+        float xOffset = currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER_FRAME.get()
+                ? -0.35f : 0.0f;
+        matrices.translate(0.5f + xOffset, 0.0f, getZOffset(mountType, currentBlock));
         matrices.scale(scaleValue, -scaleValue, scaleValue);
 
         CustomFontRenderer.renderText(
@@ -634,7 +651,8 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
     }
 
     private void renderBusText(TrafficLightsBlockEntity entity, PoseStack matrices, MultiBufferSource vertexConsumers, int light, Direction facing, TrafficLightsBlock.LightState lightState, Block currentBlock, TrafficLightsBlock.MountType mountType) {
-        if (currentBlock != MunicipalBlocks.TRAFFIC_LIGHTS_YELLOW_VERTICAL.get()) {
+        if (currentBlock != MunicipalBlocks.TRAFFIC_LIGHTS_YELLOW_VERTICAL.get()
+                && currentBlock != MunicipalBlocks.TRAFFIC_LIGHTS_YELLOW_HORIZONTAL.get()) {
             return;
         }
         if (!entity.isShowBusText()) {
@@ -660,7 +678,7 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
         String text = "公交";
         int width = textRenderer.width(text);
         FontCompat.drawInBatch(textRenderer,
-                Text.literal(text),
+                Text.literal(text).withStyle(s -> s.withBold(true)),
                 -width / 2f,
                 -4f,
                 color,
