@@ -27,6 +27,15 @@ public abstract class ItemCompat extends Item implements BlockCompatHooks {
         appendHoverTextCompat(stack, tooltip, flag);
     }
 
+    @Override
+    public void fillItemCategory(net.minecraft.world.item.CreativeModeTab tab,
+                                 net.minecraft.core.NonNullList<ItemStack> items) {
+        if (com.beigu.yunbeiuc.api.item.CreativeTabPlatformImpl.addExtraStack(this, tab, items)) {
+            return;
+        }
+        super.fillItemCategory(tab, items);
+    }
+
     public static void hurtAndBreakCompat(ItemStack stack, int amount, Player player, InteractionHand hand) {
         stack.hurtAndBreak(amount, player, p -> p.broadcastBreakEvent(hand));
     }

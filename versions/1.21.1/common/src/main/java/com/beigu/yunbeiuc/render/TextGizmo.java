@@ -157,7 +157,8 @@ public final class TextGizmo {
         bs = 0.05f * d.getFontSize();
         if (bs <= 1e-6f) return;
         frame = new Matrix4f(lineFrame);
-        try {
+        // 自由拖拽时冻结投影平面，避免 gizmo 随文字移动导致坐标反馈而抽搐。
+        if (grabId != FREE_MOVE) try {
             frameInv = new Matrix4f(lineFrame);
             baseFrameInv = new Matrix4f(baseFrame);
             if (Math.abs(frameInv.determinant()) < 1e-9f || Math.abs(baseFrameInv.determinant()) < 1e-9f) {

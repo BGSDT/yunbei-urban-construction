@@ -19,4 +19,8 @@ public interface CreativeTabPlatform {
     }
 
     void append(CreativeTabHandle tab, List<Supplier<? extends Item>> items);
+
+    /** 把单个物品加入指定创造页；旧版本用于物品没有主创造页归属时的补充。 */
+    default void addTabItem(CreativeTabHandle tab, Supplier<? extends Item> item) {
+    }
 }

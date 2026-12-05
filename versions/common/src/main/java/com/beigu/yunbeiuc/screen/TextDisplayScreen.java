@@ -83,7 +83,7 @@ public class TextDisplayScreen extends Screen {
     private ButtonWidget hAlignButton, vAlignButton, clearFormatButton;
 
     protected enum Category { POSITION, ROTATION, SCALE, FONT, ALIGN }
-    protected Category activeCategory = Category.POSITION;
+    protected Category activeCategory = Category.FONT;
     private ButtonWidget posCatButton, rotCatButton, scaleCatButton, fontCatButton, alignCatButton;
     private ButtonWidget patternButton;
     private ButtonWidget settingsButton;
@@ -267,7 +267,7 @@ public class TextDisplayScreen extends Screen {
         int sw = this.width, sh = this.height;
         computePanelBounds();
 
-        modeToggleButton = ButtonWidget.builderCompat(Text.literal("复杂模式"),
+        modeToggleButton = ButtonWidget.builderCompat(Text.literal("专业模式"),
                 btn -> ComplexEditorOverlay.open(this)).dimensions(0, 0, 72, 18).build();
 
         savePresetButton = ButtonWidget.builderCompat(Text.literal("保存为预设"), btn -> {
@@ -1480,7 +1480,7 @@ public class TextDisplayScreen extends Screen {
         fontCatButton.visible = showCategoryButtons;
         alignCatButton.visible = showCategoryButtons;
         patternButton.visible = showCategoryButtons;
-        settingsButton.visible = showCategoryButtons && supportsGlobalFontSetting;
+        settingsButton.visible = showCategoryButtons;
         boolean showLineActions = isLineActionRowShown();
         copyLineButton.visible = showLineActions;
         pasteLineButton.visible = showLineActions;
@@ -2903,11 +2903,29 @@ public class TextDisplayScreen extends Screen {
         return super.mouseReleased(mx, my, button);
     }
     boolean overlayShortcut(int keyCode) { return handleEditorShortcut(keyCode); }
+    boolean overlayLoadPreset(String name) {
+        var presets = PresetManager.getPresets();
+        if (name == null || !presets.containsKey(name)) return false;
+        List<TextLineData> loaded = new ArrayList<>();
+        for (var d : presets.get(name)) loaded.add(d.copy());
+        remapLoadedGroupIds(loaded);
+        blockEntity.getTextLines().addAll(loaded);
+        for (var d : loaded) textLineWidgets.add(new TextLineWidget(d));
+        selectOnlyLine(textLineWidgets.size() - loaded.size());
+        topScrollOffset = Math.max(0, textLineWidgets.size() - MAX_VISIBLE_TABS);
+        refreshTopPanel();
+        refreshBottomPanel();
+        syncAndUpdateClient();
+        sendUpdateToServer();
+        return true;
+    }
+
     void overlaySyncSelectedIndex() {
         selectedIndex = selectedLineIndices.isEmpty() ? -1
                 : selectedLineIndices.stream().reduce((a, b) -> b).orElse(-1);
     }
     void addOverlayWidget(AbstractWidget widget) { this.addDrawableChild(widget); }
+    void overlayFocusWidget(AbstractWidget widget) { this.setFocused(widget); }
     void removeOverlayWidget(AbstractWidget widget) { this.remove(widget); }
     void renderOverlayWidgetsOnly(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);

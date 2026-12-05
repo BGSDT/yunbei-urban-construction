@@ -2,8 +2,10 @@ package com.beigu.yunbeiuc.signal.mtr;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -56,6 +58,52 @@ public final class RailRaycast {
     public static Object railBetween(BlockPos start, BlockPos end) {
         final MtrRailBackend backend = backend();
         return backend == null ? null : backend.findClientRail(start, end);
+    }
+
+    // MTR 3 的轨道节点方块是 mtr.block.BlockNode；方速万向节点与 ANTE 直线节点都直接继承它，
+    // 因此不能只按 mtr:rail 这个方块 ID 判断（它们各有自己的注册名）。按类继承链识别，
+    // 再用 transportMode 排除船/缆车等非列车节点。
+    public static boolean isRailNode(Level level, BlockPos pos) {
+        if (level == null || pos == null) return false;
+        try {
+            final Block block = level.getBlockState(pos).getBlock();
+            if (!isMtrBlockNode(block.getClass())) return false;
+            final Object mode = transportMode(block);
+            if (mode == null) return true;
+            final String name = mode instanceof Enum<?> enumeration ? enumeration.name() : String.valueOf(mode);
+            return "TRAIN".equals(name);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static boolean isMtrBlockNode(Class<?> type) {
+        Class<?> current = type;
+        while (current != null) {
+            if ("BlockNode".equals(current.getSimpleName())) {
+                final String name = current.getName();
+                if (name.startsWith("mtr.") || name.startsWith("org.mtr.")) return true;
+            }
+            current = current.getSuperclass();
+        }
+        return false;
+    }
+
+    private static Object transportMode(Block block) {
+        try {
+            Class<?> current = block.getClass();
+            while (current != null) {
+                try {
+                    final Field field = current.getDeclaredField("transportMode");
+                    field.setAccessible(true);
+                    return field.get(block);
+                } catch (NoSuchFieldException ignored) {
+                    current = current.getSuperclass();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     public static Hit raycastServer(Level level, Vec3 eye, Vec3 look, double maxDistance, double threshold) {

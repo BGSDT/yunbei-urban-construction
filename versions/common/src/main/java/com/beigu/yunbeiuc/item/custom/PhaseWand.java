@@ -120,6 +120,9 @@ public class PhaseWand extends ItemCompat {
     }
 
     private static boolean isMtrRailNode(Level level, BlockPos pos) {
+        // 方速万向节点、ANTE 直线节点都继承 mtr.block.BlockNode，按类识别；
+        // mtr:rail 的 ID 判断保留，兼容没有 BlockNode 类的 MTR 4 构建。
+        if (RailRaycast.isRailNode(level, pos)) return true;
         try {
             final Id id = VersionServices.registries().blockId(level.getBlockState(pos).getBlock());
             return id != null && "mtr".equals(id.namespace()) && "rail".equals(id.path());

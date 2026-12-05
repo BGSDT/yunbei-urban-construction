@@ -126,7 +126,7 @@ public class YunbeiUrbanConstructionForgeClient {
     private static void onRenderLevelStage(RenderWorldLastEvent event) {
         LinkWandRenderer.renderLinkedLightsOutline(
                 event.getMatrixStack(), Minecraft.getInstance().gameRenderer.getMainCamera());
-        com.beigu.yunbeiuc.render.SignFramePreviewClient.render(
+        SignWandRenderer.renderPreview(
                 event.getMatrixStack(), Minecraft.getInstance().gameRenderer.getMainCamera());
     }
 }

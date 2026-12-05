@@ -127,8 +127,8 @@ public class YunbeiUrbanConstructionForgeClient {
     private static void onRenderLevelStage(RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             LinkWandRenderer.renderLinkedLightsOutline(event.getPoseStack(), event.getCamera());
+            SignWandRenderer.renderPreview(event.getPoseStack(), event.getCamera());
             RailPhaseWandRenderer.renderAimedRail(event.getPoseStack(), event.getCamera());
-            com.beigu.yunbeiuc.render.SignFramePreviewClient.render(event.getPoseStack(), event.getCamera());
         }
     }
 }

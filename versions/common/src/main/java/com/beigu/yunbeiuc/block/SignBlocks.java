@@ -29,7 +29,6 @@ public class SignBlocks {
     public static Iterable<RegistrySupplier<Block>> entries() {
         return Collections.unmodifiableList(BLOCK_ENTRIES);
     }
-    public static final RegistrySupplier<Block> CUSTOM_SIGN_FRAME = register("custom_sign_frame", () -> new CustomSignFrameBlock(VersionServices.blocks().copyProperties(VanillaBlocks.CYAN_TERRACOTTA).noOcclusion().requiresCorrectToolForDrops()));
     public static final RegistrySupplier<Block> WALL_TEXT_DISPLAY = register("wall_text_display", () -> new WallTextDisplayBlock(VersionServices.blocks().copyProperties(VanillaBlocks.CYAN_TERRACOTTA).noOcclusion().requiresCorrectToolForDrops()));
     public static final RegistrySupplier<Block> SIGN_STOP = register("sign_stop", () -> new SignImageBlock(VersionServices.blocks().copyProperties(VanillaBlocks.CYAN_TERRACOTTA).noOcclusion().requiresCorrectToolForDrops(), "sign_stop"));
     public static final RegistrySupplier<Block> SIGN_YIELD = register("sign_yield", () -> new SignImageBlock(VersionServices.blocks().copyProperties(VanillaBlocks.CYAN_TERRACOTTA).noOcclusion().requiresCorrectToolForDrops(), "sign_yield"));

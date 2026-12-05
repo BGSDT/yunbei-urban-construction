@@ -33,7 +33,7 @@ public class CrosswalkButtonScreen extends Screen {
     private String wait = "0";
     private boolean phaseMode;
     private int phaseCount;
-    private boolean draggingPhase;
+    private TargetPhaseSlider phaseSlider;
 
     private TextFieldWidget waitField;
     private Component errorMessage;
@@ -113,6 +113,10 @@ public class CrosswalkButtonScreen extends Screen {
             GUI.setText(waitField, wait);
             GUI.setChangedListener(waitField, text -> wait = text);
             this.addDrawableChild(waitField);
+
+            phaseSlider = new TargetPhaseSlider(panelX + 66, panelY + 46, 160, 20,
+                    targetPhase, Math.max(1, phaseCount));
+            this.addDrawableChild(phaseSlider);
         } else {
             int rowsTop = panelY + 52;
             for (int i = 0; i < drafts.size(); i++) {
@@ -273,26 +277,6 @@ public class CrosswalkButtonScreen extends Screen {
                 panelX + PANEL_WIDTH / 2, panelY + 14, 0xFFCCCCCC);
 
         if (phaseMode) {
-            int sliderX = panelX + 66;
-            int sliderY = panelY + 46;
-            int sliderW = 160;
-            int maxPhase = Math.max(1, phaseCount);
-            context.drawTextWithShadow(this.textRenderer, Text.literal("目标相位"),
-                    sliderX, panelY + 34, 0xFFAAAAAA);
-            String phaseValue = targetPhase + " / " + maxPhase;
-            context.drawTextWithShadow(this.textRenderer, Text.literal(phaseValue),
-                    sliderX + sliderW - this.textRenderer.width(phaseValue), panelY + 34, 0xFF66CCFF);
-
-            context.fill(sliderX, sliderY + 8, sliderX + sliderW, sliderY + 12, 0xFF555555);
-            float ratio = maxPhase <= 1 ? 0f : (targetPhase - 1) / (float) (maxPhase - 1);
-            int fillW = Math.round(sliderW * ratio);
-            if (fillW > 0) {
-                context.fill(sliderX, sliderY + 8, sliderX + fillW, sliderY + 12, 0xFF66CCFF);
-            }
-            int knobX = sliderX + fillW;
-            context.fill(knobX - 3, sliderY + 4, knobX + 3, sliderY + 16, 0xFFFFFFFF);
-            context.drawBorder(knobX - 3, sliderY + 4, 6, 12, 0xFF222222);
-
             context.drawTextWithShadow(this.textRenderer, Text.literal("等待秒数（点击后）"),
                     panelX + 66, panelY + 92, 0xFFAAAAAA);
         } else {
@@ -319,54 +303,34 @@ public class CrosswalkButtonScreen extends Screen {
         super.render(context, mouseX, mouseY, delta);
     }
 
-    private boolean overPhaseSlider(double mouseX, double mouseY) {
-        if (!phaseMode) return false;
-        int sliderX = panelX() + 66;
-        int sliderY = panelY() + 46;
-        return mouseX >= sliderX - 4 && mouseX <= sliderX + 164
-                && mouseY >= sliderY - 2 && mouseY <= sliderY + 22;
-    }
-
-    private void updatePhaseFromMouse(double mouseX) {
-        int sliderX = panelX() + 66;
-        int sliderW = 160;
-        int maxPhase = Math.max(1, phaseCount);
-        float ratio = (float) ((mouseX - sliderX) / (double) sliderW);
-        ratio = Math.max(0f, Math.min(1f, ratio));
-        targetPhase = 1 + Math.round(ratio * (maxPhase - 1));
-    }
-
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0 && overPhaseSlider(mouseX, mouseY)) {
-            draggingPhase = true;
-            updatePhaseFromMouse(mouseX);
-            return true;
-        }
-        return super.mouseClicked(mouseX, mouseY, button);
-    }
-
-    @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (draggingPhase && button == 0) {
-            updatePhaseFromMouse(mouseX);
-            return true;
-        }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
-    }
-
-    @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (draggingPhase && button == 0) {
-            updatePhaseFromMouse(mouseX);
-            draggingPhase = false;
-            return true;
-        }
-        return super.mouseReleased(mouseX, mouseY, button);
-    }
-
     @Override
     public boolean shouldPauseCompat() {
         return false;
+    }
+
+    private class TargetPhaseSlider extends SliderWidget {
+        private final int maxPhase;
+
+        TargetPhaseSlider(int x, int y, int width, int height, int phase, int maxPhase) {
+            super(x, y, width, height,
+                    Text.literal("目标相位: " + phase + " / " + maxPhase),
+                    maxPhase <= 1 ? 0.0 : (phase - 1) / (double) (maxPhase - 1));
+            this.maxPhase = maxPhase;
+            updateMessage();
+        }
+
+        @Override
+        protected void updateMessage() {
+            this.setMessage(Text.literal("目标相位: " + targetPhase + " / " + maxPhase));
+        }
+
+        @Override
+        protected void applyValue() {
+            int steps = Math.max(1, maxPhase - 1);
+            int snapped = Math.max(0, Math.min((int) Math.round(this.value * steps), maxPhase - 1));
+            targetPhase = 1 + snapped;
+            this.value = (double) snapped / steps;
+            updateMessage();
+        }
     }
 }

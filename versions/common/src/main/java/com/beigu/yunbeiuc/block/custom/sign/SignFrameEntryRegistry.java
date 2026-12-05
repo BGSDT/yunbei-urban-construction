@@ -138,6 +138,49 @@ public final class SignFrameEntryRegistry {
         return entries;
     }
 
+    public static Entry entryByKey(String key) {
+        if (key == null) return null;
+        for (Entry entry : entries()) {
+            if (entry.key().equals(key)) return entry;
+        }
+        return null;
+    }
+
+    /**
+     * 与 RoadPoleLed#determineType 一致：按矩形四周边界决定取 1~16 中的哪一块拼接模型。
+     */
+    public static int variantNumber(int x, int y, int w, int h) {
+        boolean leftEdge = x == 0;
+        boolean rightEdge = x == w - 1;
+        boolean topEdge = y == h - 1;
+        boolean bottomEdge = y == 0;
+
+        if (h >= 3 && w >= 3) {
+            int col = leftEdge ? 0 : (rightEdge ? 2 : 1);
+            int row = topEdge ? 0 : (bottomEdge ? 2 : 1);
+            return row * 3 + col + 1;
+        }
+        if (h == 2 && w >= 2) {
+            int row = topEdge ? 0 : 2;
+            int col = leftEdge ? 0 : (rightEdge ? 2 : 1);
+            return row * 3 + col + 1;
+        }
+        if (h >= 2 && w == 2) {
+            int row = topEdge ? 0 : (bottomEdge ? 2 : 1);
+            int col = leftEdge ? 0 : 2;
+            return row * 3 + col + 1;
+        }
+        if (h == 1 && w >= 2) {
+            int col = leftEdge ? 0 : (rightEdge ? 2 : 1);
+            return 10 + col;
+        }
+        if (h >= 2 && w == 1) {
+            int row = topEdge ? 0 : (bottomEdge ? 2 : 1);
+            return 13 + row;
+        }
+        return 16;
+    }
+
     public static int colorForType(int typeIndex) {
         Block block = SignFrameTypeRegistry.byIndex(typeIndex);
         if (block == null) return 0xFF888888;

@@ -76,7 +76,10 @@ public class TrafficLightsTimingScreen extends Screen {
         if (!positions.isEmpty()
                 && Minecraft.getInstance().level != null
                 && Minecraft.getInstance().level.getBlockEntity(positions.get(0)) instanceof TrafficLightsBlockEntity be) {
-            pendingGroupType = be.getGroupType();
+            // 刚链接、还没配过时间表的组先默认打开标识符页；已配置的组沿用保存时的类型。
+            pendingGroupType = be.getPhaseTimes() == null
+                    ? TrafficLightsBlockEntity.GroupType.MARKER
+                    : be.getGroupType();
             savedWait = String.valueOf(be.getButtonWaitSeconds());
             int[] times = be.getPhaseTimes();
             if (times != null && times.length >= MIN_PHASE_COUNT) {

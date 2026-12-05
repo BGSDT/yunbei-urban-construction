@@ -14,11 +14,13 @@ public final class RailSignalRegistry {
         public final BlockPos groupAnchor;
         public final long phaseMask;
         private volatile boolean green;
+        private volatile long updatedAt;
 
         private Entry(BlockPos groupAnchor, long phaseMask, boolean green) {
             this.groupAnchor = groupAnchor;
             this.phaseMask = phaseMask;
             this.green = green;
+            this.updatedAt = System.currentTimeMillis();
         }
 
         public boolean isGreen() {
@@ -36,6 +38,7 @@ public final class RailSignalRegistry {
         if (existing != null && existing.groupAnchor.equals(groupAnchor)
                 && existing.phaseMask == phaseMask) {
             existing.green = green;
+            existing.updatedAt = System.currentTimeMillis();
             return;
         }
         ENTRIES.put(rail, new Entry(groupAnchor, phaseMask, green));
@@ -56,7 +59,13 @@ public final class RailSignalRegistry {
 
     public static boolean isBlocked(UUID rail) {
         final Entry entry = ENTRIES.get(rail);
-        return entry != null && !entry.green;
+        if (entry == null) return false;
+        // 信号源长时间没有刷新（区块卸载/方块被拆）时按放行处理，避免线路永久堵死
+        if (System.currentTimeMillis() - entry.updatedAt > 5000L) {
+            ENTRIES.remove(rail, entry);
+            return false;
+        }
+        return !entry.green;
     }
 
     public static void clear() {

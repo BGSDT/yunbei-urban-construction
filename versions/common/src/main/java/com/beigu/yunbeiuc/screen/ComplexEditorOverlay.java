@@ -6,6 +6,7 @@ import com.beigu.yunbeiuc.entity.CustomSignBlockEntity;
 import com.beigu.yunbeiuc.entity.CustomSignBlockEntity.TextLineData;
 import com.beigu.yunbeiuc.render.TextGizmo;
 import com.beigu.yunbeiuc.util.EditorModeSettings;
+import com.beigu.yunbeiuc.util.PresetManager;
 import com.beigu.yunbeiuc.screen.TextDisplayScreen.Category;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -36,10 +37,9 @@ public final class ComplexEditorOverlay {
     private int width, height;
     private int selectedIndex = -1;
 
-    private boolean showLineList = false;
+    private boolean showLineList = true;
     private boolean addMenuOpen = false;
     private final Map<AbstractWidget, String[]> widgetTips = new HashMap<>();
-    private boolean snapStep = true;
     private boolean snapGrid = false;
     private boolean lockX = false, lockY = false, lockZ = false;
 
@@ -47,6 +47,14 @@ public final class ComplexEditorOverlay {
     private final Map<Integer, TextFieldWidget> complexFieldsByType = new HashMap<>();
     private final List<ButtonWidget> complexLineButtons = new ArrayList<>();
     private int complexLineScroll = 0;
+    private int cxLineHeaderY, cxLineTop;
+    private static final int COMPLEX_LINE_ROWS = 4;
+    private static final int PRESET_ROWS = 5;
+    private int presetDialog = 0;
+    private TextFieldWidget presetNameField;
+    private final List<String> presetDialogNames = new ArrayList<>();
+    private int presetDialogScroll = 0;
+    private int dlgX, dlgY, dlgW, dlgH;
     private boolean complexFieldSuppress = false;
     private final float[] complexViewZoom = {1f, 1f, 1f};
 
@@ -61,9 +69,14 @@ public final class ComplexEditorOverlay {
 
     private int cxLeftW, cxRightW, cxTopH, cxBottomH;
     private int cxPanelX, cxPanelW;
-    private int cxCategoryY, cxBodyTitleY, cxBodyY;
-    private int cxHeaderY, cxRow1Y, cxRow2Y, cxColorTitleY, cxColor1Y, cxColor2Y;
-    private int cxPosTitleY, cxPosY, cxScaleTitleY, cxScaleY, cxRotTitleY, cxRotY, cxAlignY;
+    private int cxCategoryY, cxBodyTitleY;
+    private int cxRow1Y, cxRow2Y;
+    private int cxPosTitleY, cxPosRow1, cxPosRow2, cxPosRow3;
+    private int cxRotTitleY, cxRotRow1, cxRotRow2, cxRotRow3;
+    private int cxScaleTitleY, cxScaleRow1, cxScaleRow2, cxScaleRow3, cxScaleRow4;
+    private int cxAlignTitleY, cxAlignY;
+    private int cxContentTop, cxRightScroll, cxRightMaxScroll, cxRightContentH;
+    private boolean buildingRightContent;
 
     private ComplexEditorOverlay(TextDisplayScreen parent) {
         this.parent = parent;
@@ -82,7 +95,7 @@ public final class ComplexEditorOverlay {
         if (active != null) active.clearWidgets();
         active = new ComplexEditorOverlay(screen);
         isVisible = true;
-        EditorModeSettings.setMode(EditorModeSettings.Mode.COMPLEX);
+        screen.overlaySetCategory(TextDisplayScreen.Category.FONT);
         screen.overlayHideSimpleUi();
         active.rebuildWidgets();
     }
@@ -317,6 +330,23 @@ public final class ComplexEditorOverlay {
     }
 
     private boolean handleKeyPressed(int keyCode, int scanCode, int modifiers) {
+        if (presetDialog != 0) {
+            if (keyCode == Keys.ESCAPE) {
+                closePresetDialog();
+                return true;
+            }
+            if (presetDialog == 1) {
+                if (keyCode == Keys.ENTER) {
+                    savePresetFromDialog();
+                    return true;
+                }
+                if (presetNameField != null
+                        && presetNameField.keyPressed(keyCode, scanCode, modifiers)) {
+                    return true;
+                }
+            }
+            return true;
+        }
         if (isAnyFieldFocused()) {
             for (TextFieldWidget field : complexFieldsByType.values()) {
                 if (field != null && field.isFocused()
@@ -327,7 +357,8 @@ public final class ComplexEditorOverlay {
             return false;
         }
         if (keyCode == Keys.ESCAPE) {
-            close();
+            // ESC 直接退出编辑器，不再切回精简页面；只有「返回」按钮才切换。
+            parent.onClose();
             return true;
         }
         boolean handled = parent.overlayShortcut(keyCode);
@@ -409,6 +440,9 @@ public final class ComplexEditorOverlay {
 
     private boolean handleMouseClicked(double mouseX, double mouseY, int button) {
         refreshAliases();
+        if (presetDialog != 0) {
+            return handlePresetDialogClick(mouseX, mouseY, button);
+        }
         syncSelection();
         if (addMenuOpen) {
             int item = addMenuItemAt(mouseX, mouseY);
@@ -499,14 +533,185 @@ public final class ComplexEditorOverlay {
             complexViewZoom[view] = Math.max(0.4f, Math.min(4f, complexViewZoom[view] * factor));
             return true;
         }
-        if (showLineList && mouseX >= width - cxRightW && mouseY >= cxTopH) {
-            int visible = complexLineVisibleRows();
-            complexLineScroll = Math.max(0, Math.min(Math.max(0, textLineWidgets.size() - visible),
-                    complexLineScroll + (amount < 0 ? 1 : -1)));
-            rebuildWidgets();
+        if (presetDialog == 2 && presetDialogNames.size() > PRESET_ROWS) {
+            int max = presetDialogNames.size() - PRESET_ROWS;
+            presetDialogScroll = Math.max(0, Math.min(max,
+                    presetDialogScroll + (amount < 0 ? 1 : -1)));
+            return true;
+        }
+        if (mouseX >= cxPanelX && mouseY >= cxLineTop
+                && mouseY < cxLineTop + COMPLEX_LINE_ROWS * 19) {
+            int max = Math.max(0, textLineWidgets.size() - COMPLEX_LINE_ROWS);
+            int next = Math.max(0, Math.min(max, complexLineScroll + (amount < 0 ? 1 : -1)));
+            if (next != complexLineScroll) {
+                complexLineScroll = next;
+                rebuildWidgets();
+            }
+            return true;
+        }
+        if (mouseX >= cxPanelX && mouseY >= cxContentTop && cxRightMaxScroll > 0) {
+            int next = Math.max(0, Math.min(cxRightMaxScroll,
+                    cxRightScroll + (amount < 0 ? 18 : -18)));
+            if (next != cxRightScroll) {
+                cxRightScroll = next;
+                rebuildWidgets();
+            }
             return true;
         }
         return false;
+    }
+
+    private void openPresetDialog(int kind) {
+        presetDialog = kind;
+        presetDialogScroll = 0;
+        presetDialogNames.clear();
+        if (kind == 2) presetDialogNames.addAll(PresetManager.getPresets().keySet());
+        rebuildWidgets();
+    }
+
+    private void closePresetDialog() {
+        presetDialog = 0;
+        if (presetNameField != null) {
+            parent.removeOverlayWidget(presetNameField);
+            presetNameField = null;
+        }
+        rebuildWidgets();
+    }
+
+    private void buildPresetDialogWidgets() {
+        dlgW = Math.min(260, width - 40);
+        dlgH = presetDialog == 1 ? 96 : 28 + PRESET_ROWS * 20 + 34;
+        dlgX = (width - dlgW) / 2;
+        dlgY = (height - dlgH) / 2;
+        if (presetDialog == 1) {
+            presetNameField = new TextFieldWidget(textRenderer, dlgX + 10, dlgY + 32,
+                    dlgW - 20, 18, Text.literal("预设名称"));
+            presetNameField.setMaxLength(64);
+            addComplexWidget(presetNameField);
+            parent.overlayFocusWidget(presetNameField);
+        } else {
+            presetDialogScroll = Math.max(0, Math.min(presetDialogScroll,
+                    Math.max(0, presetDialogNames.size() - PRESET_ROWS)));
+        }
+    }
+
+    private void savePresetFromDialog() {
+        if (presetNameField == null) return;
+        String name = presetNameField.getText().trim();
+        if (name.isEmpty()) return;
+        List<TextDisplayScreen.TextLineWidget> all = parent.overlayLines();
+        List<Integer> targets = new ArrayList<>(parent.overlaySelection());
+        if (targets.isEmpty()) {
+            for (int i = 0; i < all.size(); i++) targets.add(i);
+        }
+        List<TextLineData> lines = new ArrayList<>();
+        for (int index : targets) {
+            if (index >= 0 && index < all.size()) lines.add(all.get(index).data.copy());
+        }
+        if (lines.isEmpty()) return;
+        PresetManager.addPreset(name, lines);
+        closePresetDialog();
+    }
+
+    private boolean handlePresetDialogClick(double mouseX, double mouseY, int button) {
+        if (button != 0) return true;
+        if (presetDialog == 1) {
+            if (presetNameField != null && LayoutHelper.isMouseInRect(mouseX, mouseY,
+                    presetNameField.getX(), presetNameField.getY(),
+                    presetNameField.getWidth(), presetNameField.getHeight())) {
+                return false;
+            }
+            if (LayoutHelper.isMouseInRect(mouseX, mouseY, dlgX + dlgW - 124, dlgY + dlgH - 30, 56, 20)) {
+                savePresetFromDialog();
+                return true;
+            }
+            if (LayoutHelper.isMouseInRect(mouseX, mouseY, dlgX + dlgW - 62, dlgY + dlgH - 30, 52, 20)) {
+                closePresetDialog();
+                return true;
+            }
+            return true;
+        }
+        for (int i = 0; i < PRESET_ROWS; i++) {
+            int index = presetDialogScroll + i;
+            if (index >= presetDialogNames.size()) break;
+            if (LayoutHelper.isMouseInRect(mouseX, mouseY, dlgX + 10, dlgY + 28 + i * 20, dlgW - 20, 19)) {
+                String name = presetDialogNames.get(index);
+                if (parent.overlayLoadPreset(name)) closePresetDialog();
+                return true;
+            }
+        }
+        if (LayoutHelper.isMouseInRect(mouseX, mouseY, dlgX + dlgW / 2 - 26, dlgY + dlgH - 30, 52, 20)) {
+            closePresetDialog();
+            return true;
+        }
+        return true;
+    }
+
+    private void drawPresetDialogBackdrop(DrawContext context) {
+        if (presetDialog == 0) return;
+        context.fill(0, 0, width, height, 0x80000000);
+        context.fill(dlgX, dlgY, dlgX + dlgW, dlgY + dlgH, 0xF01E2128);
+        context.drawBorder(dlgX, dlgY, dlgW, dlgH, 0xFF9AA4B2);
+        String title = presetDialog == 1 ? "保存预设" : "读取预设";
+        context.drawText(textRenderer, Text.literal(title), dlgX + 10, dlgY + 10, 0xFF66FFCC, false);
+    }
+
+    private void drawPresetDialog(DrawContext context, int mouseX, int mouseY) {
+        if (presetDialog == 0) return;
+        if (presetDialog == 1) {
+            drawDialogButton(context, "保存", dlgX + dlgW - 124, dlgY + dlgH - 30, 56, mouseX, mouseY);
+            drawDialogButton(context, "取消", dlgX + dlgW - 62, dlgY + dlgH - 30, 52, mouseX, mouseY);
+            return;
+        }
+        if (presetDialogNames.isEmpty()) {
+            context.drawText(textRenderer, Text.literal("暂无预设"), dlgX + 12, dlgY + 34,
+                    0xFFAAAAAA, false);
+        }
+        for (int i = 0; i < PRESET_ROWS; i++) {
+            int index = presetDialogScroll + i;
+            if (index >= presetDialogNames.size()) break;
+            int y = dlgY + 28 + i * 20;
+            boolean hover = LayoutHelper.isMouseInRect(mouseX, mouseY, dlgX + 10, y, dlgW - 20, 19);
+            context.fill(dlgX + 10, y, dlgX + dlgW - 10, y + 19,
+                    hover ? 0xFF2E4A44 : 0xFF2A2F36);
+            context.drawText(textRenderer, Text.literal(presetDialogNames.get(index)),
+                    dlgX + 16, y + 6, hover ? 0xFF66FFCC : 0xFFDDDDDD, false);
+        }
+        drawDialogButton(context, "取消", dlgX + dlgW / 2 - 26, dlgY + dlgH - 30, 52, mouseX, mouseY);
+    }
+
+    private void drawDialogButton(DrawContext context, String label, int x, int y, int w,
+                                  int mouseX, int mouseY) {
+        boolean hover = LayoutHelper.isMouseInRect(mouseX, mouseY, x, y, w, 20);
+        context.fill(x, y, x + w, y + 20, hover ? 0xFF3A5A52 : 0xFF2A2F36);
+        context.drawBorder(x, y, w, 20, 0xFF66707C);
+        context.drawCenteredTextWithShadow(textRenderer, Text.literal(label), x + w / 2, y + 6,
+                0xFFE0E0E0);
+    }
+
+    private void drawLineListScrollbar(DrawContext context) {
+        if (textLineWidgets.size() <= COMPLEX_LINE_ROWS) return;
+        int x = cxPanelX + cxPanelW - 3;
+        int top = cxLineTop;
+        int bottom = cxLineTop + COMPLEX_LINE_ROWS * 19;
+        int viewH = bottom - top;
+        int max = textLineWidgets.size() - COMPLEX_LINE_ROWS;
+        int thumbH = Math.max(14, viewH * COMPLEX_LINE_ROWS / textLineWidgets.size());
+        int thumbY = top + (viewH - thumbH) * complexLineScroll / Math.max(1, max);
+        context.fill(x, top, x + 2, bottom, 0x40FFFFFF);
+        context.fill(x, thumbY, x + 2, thumbY + thumbH, 0xFF9AA4B2);
+    }
+
+    private void drawRightScrollbar(DrawContext context) {
+        if (cxRightMaxScroll <= 0) return;
+        int barX = width - 3;
+        int top = cxContentTop;
+        int bottom = height - 18;
+        int viewH = Math.max(1, bottom - top);
+        int thumbH = Math.max(16, viewH * viewH / Math.max(1, cxRightContentH));
+        int thumbY = top + (viewH - thumbH) * cxRightScroll / Math.max(1, cxRightMaxScroll);
+        context.fill(barX, top, barX + 2, bottom, 0x40FFFFFF);
+        context.fill(barX, thumbY, barX + 2, thumbY + thumbH, 0xFF9AA4B2);
     }
 
 
@@ -533,24 +738,59 @@ public final class ComplexEditorOverlay {
         cxPanelX = width - cxRightW;
         cxPanelW = cxRightW;
         cxBottomH = 0;
+
         int rowH = complexRowHeight();
-        int y = cxTopH + 8;
-        cxCategoryY = y; y += rowH + 4;
+        int step = rowH + 2;
+        cxCategoryY = cxTopH + 8;
+        cxLineHeaderY = cxCategoryY + rowH + 4;
+        cxLineTop = cxLineHeaderY + 15;
+        cxContentTop = cxLineTop + COMPLEX_LINE_ROWS * 19 + 4;
+
+        // 右侧属性面板一次性排完所有分类，超出窗口时整体滚动。
+        int y = 0;
         cxBodyTitleY = y; y += 13;
-        cxBodyY = y;
-        cxHeaderY = cxBodyTitleY;
-        cxRow1Y = cxBodyY;
-        cxRow2Y = cxBodyY + rowH + 4;
-        cxColorTitleY = cxRow2Y + rowH + 6;
-        cxColor1Y = cxColorTitleY + 13;
-        cxColor2Y = cxColor1Y + rowH + 3;
-        cxPosTitleY = cxBodyY;
-        cxPosY = cxBodyY;
-        cxRotTitleY = cxBodyY;
-        cxRotY = cxBodyY;
-        cxScaleTitleY = cxBodyY;
-        cxScaleY = cxBodyY;
-        cxAlignY = cxBodyY;
+        cxRow1Y = y; y += rowH + 4;
+        cxRow2Y = y; y += rowH + 12;
+        cxPosTitleY = y; y += 13;
+        cxPosRow1 = y; y += step;
+        cxPosRow2 = y; y += step;
+        cxPosRow3 = y; y += step + 12;
+        cxRotTitleY = y; y += 13;
+        cxRotRow1 = y; y += step;
+        cxRotRow2 = y; y += step;
+        cxRotRow3 = y; y += step + 12;
+        cxScaleTitleY = y; y += 13;
+        cxScaleRow1 = y; y += step;
+        cxScaleRow2 = y; y += step;
+        cxScaleRow3 = y; y += step;
+        cxScaleRow4 = y; y += step + 12;
+        cxAlignTitleY = y; y += 13;
+        cxAlignY = y; y += rowH + 10;
+        cxRightContentH = y;
+
+        int viewH = Math.max(20, height - 18 - cxContentTop);
+        cxRightMaxScroll = Math.max(0, cxRightContentH - viewH);
+        cxRightScroll = Math.max(0, Math.min(cxRightMaxScroll, cxRightScroll));
+
+        int base = cxContentTop - cxRightScroll;
+        cxBodyTitleY += base;
+        cxRow1Y += base;
+        cxRow2Y += base;
+        cxPosTitleY += base;
+        cxPosRow1 += base;
+        cxPosRow2 += base;
+        cxPosRow3 += base;
+        cxRotTitleY += base;
+        cxRotRow1 += base;
+        cxRotRow2 += base;
+        cxRotRow3 += base;
+        cxScaleTitleY += base;
+        cxScaleRow1 += base;
+        cxScaleRow2 += base;
+        cxScaleRow3 += base;
+        cxScaleRow4 += base;
+        cxAlignTitleY += base;
+        cxAlignY += base;
     }
 
     private static Component coloredText(String text, int rgb) {
@@ -563,10 +803,19 @@ public final class ComplexEditorOverlay {
         parent.addOverlayWidget(widget);
     }
 
+    private void addComplexWidget(AbstractWidget widget, int y, int h) {
+        addComplexWidget(widget);
+        if (buildingRightContent) {
+            int viewTop = cxContentTop;
+            int viewBottom = height - 18;
+            widget.visible = y >= viewTop && y + h <= viewBottom;
+        }
+    }
+
     private ButtonWidget complexButton(Component label, int x, int y, int w, int h, Runnable action) {
         ButtonWidget button = ButtonWidget.builderCompat(label, b -> action.run())
                 .dimensions(x, y, w, h).build();
-        addComplexWidget(button);
+        addComplexWidget(button, y, h);
         return button;
     }
 
@@ -582,16 +831,17 @@ public final class ComplexEditorOverlay {
         widgetTips.clear();
         refreshAliases();
         computeComplexLayout();
+        if (presetDialog != 0) {
+            buildPresetDialogWidgets();
+            return;
+        }
 
         int tx = 90;
         int ty = 1;
         int limit = width - 82;
-        tx = addToolbarButton(tx, ty, limit, coloredText("步长" + (snapStep ? "✓" : ""),
-                snapStep ? 0x66FFCC : 0xCCCCCC), () -> { snapStep = !snapStep; rebuildWidgets(); },
-                "步长吸附", "开启后位移、旋转、缩放按固定步长变化");
-        tx = addToolbarButton(tx, ty, limit, coloredText("网格" + (snapGrid ? "✓" : ""),
+        tx = addToolbarButton(tx, ty, limit, coloredText("吸附" + (snapGrid ? "✓" : ""),
                 snapGrid ? 0x66FFCC : 0xCCCCCC), () -> { snapGrid = !snapGrid; rebuildWidgets(); },
-                "网格吸附", "开启后位置自动对齐到整格");
+                "吸附", "开启后位置自动对齐到整格");
         tx = addToolbarButton(tx, ty, limit, coloredText("锁X", lockX ? 0xFF7777 : 0xCCCCCC),
                 () -> { lockX = !lockX; rebuildWidgets(); }, "锁定 X", "开启后禁止修改 X 轴位置");
         tx = addToolbarButton(tx, ty, limit, coloredText("锁Y", lockY ? 0xFF7777 : 0xCCCCCC),
@@ -603,14 +853,12 @@ public final class ComplexEditorOverlay {
         addToolbarButton(tx, ty, limit, coloredText("设置", 0xCCCCCC), this::openComplexSettings,
                 "设置", "打开云北路牌全局设置");
 
-        ButtonWidget addButton = complexButton(Text.literal("添加 ▼"), width - 72, 1, 66, 18,
-                () -> addMenuOpen = !addMenuOpen);
-        addTip(addButton, "添加内容", "普通文本行 / 矩形 / 图片 / 轮播容器 / 滚动容器");
 
         rebuildComplexLeftPanel();
-        ButtonWidget returnButton = complexButton(Text.literal("返回"), 6, 1, 60, 18,
+        rebuildComplexLineList();
+        ButtonWidget returnButton = complexButton(Text.literal("精简模式"), 6, 1, 68, 18,
                 this::closeOverlay);
-        addTip(returnButton, "返回精简页面", "不改变已保存的默认编辑模式");
+        addTip(returnButton, "精简模式", "切换回精简模式，不改变默认编辑模式");
         updateComplexFieldValues();
     }
 
@@ -668,27 +916,21 @@ public final class ComplexEditorOverlay {
         }
 
         TextLineData sel = complexSelectedData();
-        int rowStep = rowH + 2;
-        switch (current) {
-            case FONT -> rebuildFontPanel(sel, pad, gap, rowH);
-            case POSITION -> {
-                addComplexValueRow(0, "X", cxBodyY);
-                addComplexValueRow(1, "Y", cxBodyY + rowStep);
-                addComplexValueRow(4, "Z", cxBodyY + rowStep * 2);
-            }
-            case ROTATION -> {
-                addComplexValueRow(5, "X", cxBodyY);
-                addComplexValueRow(6, "Y", cxBodyY + rowStep);
-                addComplexValueRow(7, "Z", cxBodyY + rowStep * 2);
-            }
-            case SCALE -> {
-                addComplexValueRow(2, "尺寸", cxBodyY);
-                addComplexValueRow(8, "X", cxBodyY + rowStep);
-                addComplexValueRow(9, "Y", cxBodyY + rowStep * 2);
-                addComplexValueRow(10, "Z", cxBodyY + rowStep * 3);
-            }
-            case ALIGN -> rebuildAlignPanel(sel, pad, rowH);
-        }
+        // 所有分类的控件一次性铺开，由右侧滚动条滚动。
+        buildingRightContent = true;
+        rebuildFontPanel(sel, pad, gap, rowH);
+        addComplexValueRow(0, "X", cxPosRow1);
+        addComplexValueRow(1, "Y", cxPosRow2);
+        addComplexValueRow(4, "Z", cxPosRow3);
+        addComplexValueRow(5, "X", cxRotRow1);
+        addComplexValueRow(6, "Y", cxRotRow2);
+        addComplexValueRow(7, "Z", cxRotRow3);
+        addComplexValueRow(2, "尺寸", cxScaleRow1);
+        addComplexValueRow(8, "X", cxScaleRow2);
+        addComplexValueRow(9, "Y", cxScaleRow3);
+        addComplexValueRow(10, "Z", cxScaleRow4);
+        rebuildAlignPanel(sel, pad, rowH);
+        buildingRightContent = false;
     }
 
     private void rebuildFontPanel(TextLineData sel, int pad, int gap, int rowH) {
@@ -729,22 +971,12 @@ public final class ComplexEditorOverlay {
                 () -> complexFormatToggle(d -> d.setGlowing(!d.isGlowing())));
         addTip(glowBtn, "发光", "点击开关文字发光效果");
 
-        int colorBtnX = cxPanelX + pad + 32;
-        int colorBtnW = cxPanelW - pad * 2 - 32;
-        ButtonWidget faceColorBtn = complexButton(coloredText(sel == null ? "#FFFFFF" : String.format("#%06X", sel.getColor()), 0xFFFFFF),
-                colorBtnX, cxColor1Y, colorBtnW, rowH, () -> complexColorAction(3));
-        addTip(faceColorBtn, "文本颜色", "左键切换，Ctrl+点击打开色盘");
-        String outlineLabel = sel == null || !sel.isOutline() ? "NONE"
-                : String.format("#%06X", sel.getOutlineColor());
-        ButtonWidget outlineColorBtn = complexButton(coloredText(outlineLabel, sel != null && sel.isOutline() ? 0xFFFFFF : 0x999999),
-                colorBtnX, cxColor2Y, colorBtnW, rowH, () -> complexColorAction(12));
-        addTip(outlineColorBtn, "描边颜色", "左键切换，Ctrl+点击打开色盘");
     }
 
     private void rebuildAlignPanel(TextLineData sel, int pad, int rowH) {
         String align = sel == null ? "对齐方式"
                 : "对齐：" + getHAlignText(sel.getAlignment().hAlign) + "/" + getVAlignText(sel.getAlignment().vAlign);
-        ButtonWidget alignBtn = complexButton(Text.literal(align), cxPanelX + pad, cxBodyY,
+        ButtonWidget alignBtn = complexButton(Text.literal(align), cxPanelX + pad, cxAlignY,
                 cxPanelW - pad * 2, rowH, this::complexCycleAlign);
         addTip(alignBtn, "对齐方式", "依次切换水平、垂直对齐");
     }
@@ -767,7 +999,7 @@ public final class ComplexEditorOverlay {
         field.setChangedListener(text -> {
             if (!complexFieldSuppress) applyComplexField(type, text);
         });
-        addComplexWidget(field);
+        addComplexWidget(field, y, fh);
         addTip(field, valueName, "可直接输入精确数值");
         complexFieldsByType.put(type, field);
         ButtonWidget plus = complexButton(Text.literal("+"), fx + btnW + 2 + fw + 2, y + 1, btnW, fh,
@@ -852,9 +1084,9 @@ public final class ComplexEditorOverlay {
 
     private float complexStepSize(int type) {
         float step;
-        if (isComplexPositionType(type)) step = snapStep ? 1f : 0.25f;
-        else if (type >= 5 && type <= 7) step = snapStep ? 15f : 1f;
-        else step = snapStep ? 1f : 0.25f;
+        if (isComplexPositionType(type)) step = 0.25f;
+        else if (type >= 5 && type <= 7) step = 1f;
+        else step = 0.25f;
         if (hasShiftDown()) step *= 4f;
         if (hasAltDown()) step *= 0.25f;
         return step;
@@ -954,28 +1186,39 @@ public final class ComplexEditorOverlay {
     }
 
     private int complexLineVisibleRows() {
-        int top = cxTopH + 28;
-        int bottom = height - 30;
-        return Math.max(1, (bottom - top) / 19);
+        return COMPLEX_LINE_ROWS;
     }
 
     private void rebuildComplexLineList() {
         if (!showLineList) return;
-        int rx = width - cxRightW;
-        int headerY = cxTopH + 4;
+        int rx = cxPanelX + 6;
+        int rw = cxPanelW - 12;
         int btnW = 20;
-        complexButton(Text.literal("+"), rx + cxRightW - 4 - btnW, headerY, btnW, 16,
+        int headerY = cxLineHeaderY;
+        ButtonWidget savePreset = complexButton(Text.literal("存"), rx, headerY, btnW, 14,
+                () -> openPresetDialog(1));
+        addTip(savePreset, "保存预设", "把当前选中的文本行保存为预设");
+        ButtonWidget loadPreset = complexButton(Text.literal("读"), rx + btnW + 3, headerY, btnW, 14,
+                () -> openPresetDialog(2));
+        addTip(loadPreset, "读取预设", "从预设中追加文本行");
+
+        int triW = btnW / 2;
+        ButtonWidget addMenuButton = complexButton(Text.literal("▼"), rx + rw - triW, headerY, triW, 14,
+                () -> addMenuOpen = !addMenuOpen);
+        addTip(addMenuButton, "添加内容", "普通文本行 / 矩形 / 图片 / 轮播容器 / 滚动容器");
+        int plusX = rx + rw - triW - 3 - btnW;
+        ButtonWidget addLineButton = complexButton(Text.literal("+"), plusX, headerY, btnW, 14,
                 () -> addTextLineWidget("Text"));
-        complexButton(Text.literal("复"), rx + cxRightW - 4 - btnW * 2 - 3, headerY, btnW, 16,
+        addTip(addLineButton, "添加文本行", "直接追加一条普通文本行");
+        complexButton(Text.literal("复"), plusX - btnW - 3, headerY, btnW, 14,
                 this::duplicateSelectedLine);
-        complexButton(Text.literal("×"), rx + cxRightW - 4 - btnW * 3 - 6, headerY, btnW, 16, () -> {
+        complexButton(Text.literal("×"), plusX - btnW * 2 - 6, headerY, btnW, 14, () -> {
             if (selectedIndex >= 0 && selectedIndex < textLineWidgets.size()) requestDeleteLine(selectedIndex);
         });
 
         int visible = complexLineVisibleRows();
         complexLineScroll = Math.max(0, Math.min(complexLineScroll,
                 Math.max(0, textLineWidgets.size() - visible)));
-        int ly = cxTopH + 28;
         int rowH = 19;
         for (int i = 0; i < visible; i++) {
             int index = complexLineScroll + i;
@@ -983,13 +1226,13 @@ public final class ComplexEditorOverlay {
             String label = (index + 1) + ". " + lineButtonLabel(blockEntity.resolvePlaceholders(
                     textLineWidgets.get(index).data.getText()));
             if (label.endsWith(". ")) label += "(空行)";
-            label = fitLabel(label, cxRightW - 24);
+            label = fitLabel(label, rw - 8);
             final int select = index;
             ButtonWidget button = ButtonWidget.builderCompat(Text.literal(label), b -> {
                 selectOnlyLine(select);
                 refreshSelectionUi();
-            }).dimensions(rx + 4, ly + i * rowH, cxRightW - 8, rowH - 1).build();
-            addComplexWidget(button);
+            }).dimensions(rx, cxLineTop + i * rowH, rw, rowH - 1).build();
+            addComplexWidget(button, cxLineTop + i * rowH, rowH - 1);
             complexLineButtons.add(button);
         }
     }
@@ -1059,7 +1302,7 @@ public final class ComplexEditorOverlay {
             if (snapGrid) {
                 a = Math.round(a);
                 b = Math.round(b);
-            } else if (snapStep) {
+            } else {
                 a = Math.round(a * 2f) / 2f;
                 b = Math.round(b * 2f) / 2f;
             }
@@ -1077,41 +1320,32 @@ public final class ComplexEditorOverlay {
         context.fill(cxPanelX, cxTopH, width, height, 0xE61E2128);
         context.drawBorder(cxPanelX, cxTopH, cxPanelW, height - cxTopH, 0xFF9AA4B2);
 
-        int rowH = complexRowHeight();
-        int rowStep = rowH + 2;
-        switch (parent.overlayCategory()) {
-            case FONT -> {
-                drawComplexSection(context, "字体与颜色", cxBodyTitleY);
-                context.drawText(textRenderer, Text.literal("文本"), cxPanelX + 6,
-                        cxColor1Y + (rowH - textRenderer.lineHeight) / 2, 0xFFCCCCCC, false);
-                context.drawText(textRenderer, Text.literal("描边"), cxPanelX + 6,
-                        cxColor2Y + (rowH - textRenderer.lineHeight) / 2, 0xFFCCCCCC, false);
-            }
-            case POSITION -> {
-                drawComplexSection(context, "位置偏移", cxBodyTitleY);
-                drawComplexRowLabel(context, "X", cxBodyY);
-                drawComplexRowLabel(context, "Y", cxBodyY + rowStep);
-                drawComplexRowLabel(context, "Z", cxBodyY + rowStep * 2);
-            }
-            case ROTATION -> {
-                drawComplexSection(context, "旋转角度", cxBodyTitleY);
-                drawComplexRowLabel(context, "X", cxBodyY);
-                drawComplexRowLabel(context, "Y", cxBodyY + rowStep);
-                drawComplexRowLabel(context, "Z", cxBodyY + rowStep * 2);
-            }
-            case SCALE -> {
-                drawComplexSection(context, "缩放尺寸", cxBodyTitleY);
-                drawComplexRowLabel(context, "尺寸", cxBodyY);
-                drawComplexRowLabel(context, "X", cxBodyY + rowStep);
-                drawComplexRowLabel(context, "Y", cxBodyY + rowStep * 2);
-                drawComplexRowLabel(context, "Z", cxBodyY + rowStep * 3);
-            }
-            case ALIGN -> drawComplexSection(context, "对齐方式", cxBodyTitleY);
-        }
+        context.enableScissor(cxPanelX, cxContentTop, width, height - 18);
+        drawComplexSection(context, "字体与颜色", cxBodyTitleY);
+        drawComplexSection(context, "位置偏移", cxPosTitleY);
+        drawComplexRowLabel(context, "X", cxPosRow1);
+        drawComplexRowLabel(context, "Y", cxPosRow2);
+        drawComplexRowLabel(context, "Z", cxPosRow3);
+        drawComplexSection(context, "旋转角度", cxRotTitleY);
+        drawComplexRowLabel(context, "X", cxRotRow1);
+        drawComplexRowLabel(context, "Y", cxRotRow2);
+        drawComplexRowLabel(context, "Z", cxRotRow3);
+        drawComplexSection(context, "缩放尺寸", cxScaleTitleY);
+        drawComplexRowLabel(context, "尺寸", cxScaleRow1);
+        drawComplexRowLabel(context, "X", cxScaleRow2);
+        drawComplexRowLabel(context, "Y", cxScaleRow3);
+        drawComplexRowLabel(context, "Z", cxScaleRow4);
+        drawComplexSection(context, "对齐方式", cxAlignTitleY);
+        context.disableScissor();
+        drawRightScrollbar(context);
 
         drawComplexViews(context);
+        context.drawText(textRenderer, Text.literal("文本行"), cxPanelX + 54, cxLineHeaderY + 3,
+                0xFFCCCCCC, false);
 
+        drawPresetDialogBackdrop(context);
         parent.renderOverlayWidgetsOnly(context, mouseX, mouseY, delta);
+        drawPresetDialog(context, mouseX, mouseY);
         drawAddMenu(context, mouseX, mouseY);
         drawWidgetTooltips(context, mouseX, mouseY);
 
@@ -1122,6 +1356,12 @@ public final class ComplexEditorOverlay {
                 context.drawBorder(button.getX() - 1, button.getY() - 1,
                         button.getWidth() + 2, button.getHeight() + 2, 0xFF66FFCC);
             }
+        }
+        drawLineListScrollbar(context);
+        if (textLineWidgets.isEmpty()) {
+            context.drawCenteredTextWithShadow(textRenderer,
+                    Text.literal("暂无文本行，点击 + 添加文本"),
+                    cxPanelX + cxPanelW / 2, cxLineTop + 22, 0xFFAAAAAA);
         }
 
         for (int index : selectedLineIndices) {

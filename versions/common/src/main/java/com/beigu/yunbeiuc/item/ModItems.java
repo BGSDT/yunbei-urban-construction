@@ -92,18 +92,6 @@ public class ModItems {
     public static final RegistrySupplier<Item> TEXT_COPY_WAND = registerToolItem("text_copy_wand",
             () -> new TextCopyWand(VersionServices.creativeTabs().apply(new Item.Properties().stacksTo(1), ModItemGroups.YUNBEIUC_WAND_GROUP)));
 
-    private static RegistrySupplier<Item> registerSignFrameItem() {
-        RegistrySupplier<Item> item = ITEMS.register("custom_sign_frame", stamped("custom_sign_frame", () -> {
-            Item.Properties properties = VersionServices.creativeTabs().apply(new Item.Properties(), SIGN_TAB.get());
-            properties = VersionServices.creativeTabs().blockDescription(properties);
-            Block block = SignBlocks.CUSTOM_SIGN_FRAME.get();
-            CustomSignFrameItem blockItem = new CustomSignFrameItem(block, properties);
-            Item.BY_BLOCK.put(block, blockItem);
-            return blockItem;
-        }));
-        ALL_SIGN_ITEMS.add(item);
-        return item;
-    }
 
     public static final RegistrySupplier<Item> ROAD_POLE_FOUNDATIONS = municipal(MunicipalBlocks.ROAD_POLE_FOUNDATIONS);
     public static final RegistrySupplier<Item> ROAD_POLE_FOUNDATIONS_SLAB = municipal(MunicipalBlocks.ROAD_POLE_FOUNDATIONS_SLAB);
@@ -636,7 +624,11 @@ public class ModItems {
     public static final RegistrySupplier<Item> ARROW_2_RIGHT_TURN_AROUND_SINGLE_GROUND_MARK = road(RoadBlocks.ARROW_2_RIGHT_TURN_AROUND_SINGLE_GROUND_MARK);
 
     public static final RegistrySupplier<Item> WALL_TEXT_DISPLAY = sign(SignBlocks.WALL_TEXT_DISPLAY);
-    public static final RegistrySupplier<Item> CUSTOM_SIGN_FRAME = registerSignFrameItem();
+
+    // 路牌魔杖：旧版本靠物品主创造页在道路标识页里排第二，魔杖页由 addTabItem 追加。
+    public static final RegistrySupplier<Item> SIGN_WAND = registerToolItem("sign_wand",
+            () -> new SignWand(VersionServices.creativeTabs().apply(new Item.Properties().stacksTo(1), SIGN_TAB.get())));
+
     public static final RegistrySupplier<Item> SIGN_CUSTOM_EXPRESSWAY_1 = sign(SignBlocks.SIGN_CUSTOM_EXPRESSWAY_1);
     public static final RegistrySupplier<Item> SIGN_CUSTOM_EXPRESSWAY_2 = sign(SignBlocks.SIGN_CUSTOM_EXPRESSWAY_2);
     public static final RegistrySupplier<Item> SIGN_CUSTOM_EXPRESSWAY_3 = sign(SignBlocks.SIGN_CUSTOM_EXPRESSWAY_3);

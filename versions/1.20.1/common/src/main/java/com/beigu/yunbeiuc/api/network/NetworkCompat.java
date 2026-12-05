@@ -21,10 +21,6 @@ public final class NetworkCompat {
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, IdAdapter.mc(id), receiver::receive);
     }
 
-    @SuppressWarnings("removal")
-    public static void registerS2C(Id id, Receiver receiver) {
-        NetworkManager.registerReceiver(NetworkManager.Side.S2C, IdAdapter.mc(id), receiver::receive);
-    }
 
     public static FriendlyByteBuf newBuffer() {
         return new FriendlyByteBuf(Unpooled.buffer());

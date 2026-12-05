@@ -2,6 +2,7 @@ package com.beigu.yunbeiuc.screen;
 
 import com.beigu.yunbeiuc.api.input.Keys;
 
+import com.beigu.yunbeiuc.util.EditorModeSettings;
 import com.beigu.yunbeiuc.util.GlobalFontSettings;
 import com.beigu.yunbeiuc.util.GlobalFontSettings.FontMode;
 import net.minecraft.client.Minecraft;
@@ -10,6 +11,11 @@ import net.minecraft.client.gui.Font;
 public final class SignGlobalSettingsOverlay {
 
     private static final String TITLE = "云北路牌全局设置";
+
+    private static final String MODE_SECTION = "默认编辑模式";
+    private static final String MODE_HINT = "下次打开路牌编辑界面时默认使用哪个页面";
+    private static final String[] MODE_LABELS = {"精简模式", "专业模式"};
+    private static final String[] MODE_NOTES = {"原版界面", "三视图 + Gizmo"};
 
     private static final String FONT_SECTION = "全局字体";
     private static final String FONT_HINT = "保存后应用到当前路牌文本，并作为后续新文本行的默认字体";
@@ -52,6 +58,8 @@ public final class SignGlobalSettingsOverlay {
     private static boolean hoverSave = false;
     private static int hoverOption = -1;
     private static int hoverAction = -1;
+    private static int hoverEditorMode = -1;
+    private static EditorModeSettings.Mode pendingEditorMode = EditorModeSettings.Mode.SIMPLE;
     private static FontMode pendingMode = FontMode.VANILLA;
 
     private static int scrollOffset = 0;
@@ -66,6 +74,8 @@ public final class SignGlobalSettingsOverlay {
     private static int cardX, cardY, cardW, cardH;
     private static int contentX, contentW;
     private static int titleY, closeX, closeY;
+    private static int modeSectionY, modeHintY;
+    private static final int[] modeOptionY = new int[2];
     private static int fontSectionY, fontHintY;
     private static final int[] optionY = new int[OPTION_COUNT];
     private static int convertSectionY, convertHintY;
@@ -80,10 +90,13 @@ public final class SignGlobalSettingsOverlay {
         statusMessage = "";
         statusColor = UIConstants.CLR_MUTED;
         pendingMode = GlobalFontSettings.getMode();
+        pendingEditorMode = EditorModeSettings.getMode() == null
+                ? EditorModeSettings.Mode.SIMPLE : EditorModeSettings.getMode();
         scrollOffset = 0;
         draggingThumb = false;
         hoverSave = false;
         hoverOption = -1;
+        hoverEditorMode = -1;
         hoverAction = -1;
         hoverClose = false;
     }
@@ -95,6 +108,7 @@ public final class SignGlobalSettingsOverlay {
         draggingThumb = false;
         hoverSave = false;
         hoverOption = -1;
+        hoverEditorMode = -1;
         hoverAction = -1;
         hoverClose = false;
     }
@@ -115,12 +129,15 @@ public final class SignGlobalSettingsOverlay {
 
     private static void saveAndClose() {
         GlobalFontSettings.setMode(pendingMode);
+        EditorModeSettings.setMode(pendingEditorMode);
         if (targetScreen != null) targetScreen.applyGlobalFontSettingToAllLines();
         close();
     }
 
     private static int computeContentHeight() {
         return SECTION_TITLE_H + SECTION_HINT_H + 6
+                + 2 * OPTION_H + OPTION_GAP + 14
+                + SECTION_TITLE_H + SECTION_HINT_H + 6
                 + OPTION_COUNT * OPTION_H + (OPTION_COUNT - 1) * OPTION_GAP
                 + 14
                 + SECTION_TITLE_H + SECTION_HINT_H + 6
@@ -151,6 +168,10 @@ public final class SignGlobalSettingsOverlay {
         closeY = cardY + PAD + (HEADER_H - CLOSE_SIZE) / 2;
 
         int y = viewportY - scrollOffset;
+        modeSectionY = y; y += SECTION_TITLE_H;
+        modeHintY = y; y += SECTION_HINT_H + 6;
+        modeOptionY[0] = y; y += OPTION_H + OPTION_GAP;
+        modeOptionY[1] = y; y += OPTION_H + 14;
         fontSectionY = y; y += SECTION_TITLE_H;
         fontHintY = y; y += SECTION_HINT_H + 6;
         for (int i = 0; i < OPTION_COUNT; i++) {
@@ -215,6 +236,15 @@ public final class SignGlobalSettingsOverlay {
 
         ctx.enableScissor(viewportX, viewportY, viewportX + viewportW, viewportY + viewportH);
 
+        drawSectionTitle(ctx, tr, MODE_SECTION, modeSectionY);
+        ctx.drawText(tr, MODE_HINT, contentX, modeHintY, UIConstants.CLR_MUTED, false);
+        for (int i = 0; i < 2; i++) {
+            boolean selected = i == 0
+                    ? pendingEditorMode == EditorModeSettings.Mode.SIMPLE
+                    : pendingEditorMode == EditorModeSettings.Mode.COMPLEX;
+            drawModeRow(ctx, tr, i, modeOptionY[i], selected, hoverEditorMode == i);
+        }
+
         drawSectionTitle(ctx, tr, FONT_SECTION, fontSectionY);
         ctx.drawText(tr, FONT_HINT, contentX, fontHintY, UIConstants.CLR_MUTED, false);
 
@@ -265,6 +295,21 @@ public final class SignGlobalSettingsOverlay {
         ctx.drawText(tr, note, contentX + contentW - 10 - tr.width(note), textY, UIConstants.CLR_MUTED, false);
     }
 
+    private static void drawModeRow(DrawContext ctx, Font tr, int index, int y, boolean selected, boolean hovered) {
+        int fill = selected ? UIConstants.CLR_NAVItemSelected
+                : (hovered ? UIConstants.CLR_NAV_PILL_HOVER : UIConstants.CLR_CELL_FILL);
+        ctx.fill(contentX, y, contentX + contentW, y + OPTION_H, fill);
+        ctx.drawBorder(contentX, y, contentW, OPTION_H, selected ? UIConstants.CLR_ACCENT : UIConstants.CLR_CELL_OUTLINE);
+        if (selected) {
+            ctx.fill(contentX, y + 1, contentX + ACCENT_BAR_W, y + OPTION_H - 1, UIConstants.CLR_ACCENT);
+        }
+        int textY = y + (OPTION_H - 8) / 2;
+        ctx.drawText(tr, MODE_LABELS[index], contentX + 12, textY,
+                selected ? UIConstants.CLR_HEADING : UIConstants.CLR_BODY_TEXT, false);
+        String note = MODE_NOTES[index];
+        ctx.drawText(tr, note, contentX + contentW - 10 - tr.width(note), textY, UIConstants.CLR_MUTED, false);
+    }
+
     private static void drawActionButton(DrawContext ctx, Font tr, String label, int x, int y, int w, boolean hovered) {
         ctx.fill(x, y, x + w, y + ACTION_H, hovered ? UIConstants.CLR_ACTION_HOVER : UIConstants.CLR_ACTION_FILL);
         ctx.drawBorder(x, y, w, ACTION_H, UIConstants.CLR_ACTION_STROKE);
@@ -274,6 +319,13 @@ public final class SignGlobalSettingsOverlay {
     private static void updateHover(int mouseX, int mouseY) {
         hoverClose = LayoutHelper.isMouseInRect(mouseX, mouseY, closeX, closeY, CLOSE_SIZE, CLOSE_SIZE);
         hoverSave = LayoutHelper.isMouseInRect(mouseX, mouseY, saveBtnX, saveBtnY, saveBtnW, ACTION_H);
+        hoverEditorMode = -1;
+        for (int i = 0; i < 2; i++) {
+            if (inViewport(mouseX, mouseY, modeOptionY[i], OPTION_H)) {
+                hoverEditorMode = i;
+                break;
+            }
+        }
         hoverOption = -1;
         for (int i = 0; i < OPTION_COUNT; i++) {
             if (inViewport(mouseX, mouseY, optionY[i], OPTION_H)) {
@@ -309,6 +361,13 @@ public final class SignGlobalSettingsOverlay {
             draggingThumb = true;
             dragStartMouseY = (int) mouseY;
             dragStartScroll = scrollOffset;
+            return true;
+        }
+        if (hoverEditorMode >= 0) {
+            pendingEditorMode = hoverEditorMode == 0
+                    ? EditorModeSettings.Mode.SIMPLE : EditorModeSettings.Mode.COMPLEX;
+            statusMessage = "默认编辑模式已修改，点击“保存设置”后生效";
+            statusColor = UIConstants.CLR_MUTED;
             return true;
         }
         if (hoverOption >= 0) {

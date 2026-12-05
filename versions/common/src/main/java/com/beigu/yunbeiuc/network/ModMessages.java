@@ -29,16 +29,8 @@ public class  ModMessages {
     public static final Id UPDATE_CUSTOM_SIGN_FIELD = id("update_custom_sign_field");
     public static final Id UPDATE_RAIL_PHASE = id("update_rail_phase");
     public static final Id PLACE_SIGN_FRAME = id("place_sign_frame");
-    public static final Id OPEN_SIGN_FRAME = id("open_sign_frame");
     private static Id id(String path) {
         return VersionServices.resources().create(YunbeiUrbanConstruction.MOD_ID, path);
-    }
-
-    public static void registerS2CPackets() {
-        NetworkCompat.registerS2C(OPEN_SIGN_FRAME, (buf, context) -> {
-            OpenSignFrameScreenPacket packet = new OpenSignFrameScreenPacket(buf);
-            context.queue(packet::open);
-        });
     }
 
     @SuppressWarnings("removal")

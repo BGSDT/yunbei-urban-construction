@@ -116,8 +116,8 @@ public final class YunbeiUrbanConstructionFabricClient implements ClientModIniti
 
         WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
             LinkWandRenderer.renderLinkedLightsOutline(context.matrixStack(), context.camera());
+            SignWandRenderer.renderPreview(context.matrixStack(), context.camera());
             RailPhaseWandRenderer.renderAimedRail(context.matrixStack(), context.camera());
-            com.beigu.yunbeiuc.render.SignFramePreviewClient.render(context.matrixStack(), context.camera());
         });
     }
 }

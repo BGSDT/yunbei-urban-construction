@@ -177,6 +177,10 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
 
         syncGroupClock();
         updateLightState();
+        // 每刻刷新线路信号，避免相位切换后注册表一直停留在红灯
+        if (worldPosition.equals(groupAnchor())) {
+            publishRailSignals();
+        }
     }
 
     private void refreshPhaseProgress() {
@@ -482,13 +486,16 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
     private void publishRailSignals() {
         if (level == null || level .isClientSide()) return;
         final BlockPos anchor = groupAnchor();
+        if (!worldPosition.equals(anchor)) return;
         if (railBindings.isEmpty()) {
             RailSignalRegistry.removeGroup(anchor);
             return;
         }
+        // 没有运行中的相位循环时不能把线路永久判红，否则整条线会一直堵死
+        boolean running = cycleActive && phaseTimes != null && phaseCount > 0;
         for (RailPhaseBinding binding : railBindings) {
-            RailSignalRegistry.publish(binding.railProduct(), anchor, binding.getPhaseMask(),
-                    isMaskActive(binding.getPhaseMask()));
+            boolean green = !running || isMaskActive(binding.getPhaseMask());
+            RailSignalRegistry.publish(binding.railProduct(), anchor, binding.getPhaseMask(), green);
         }
     }
 
@@ -723,11 +730,13 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
         this.currentTick = 0;
         this.currentActivePhase = 0;
         updateLightState();
+        publishRailSignals();
         markDirtyAndUpdate();
     }
 
     public void stopCycle() {
         this.cycleActive = false;
+        publishRailSignals();
         markDirtyAndUpdate();
     }
 
@@ -863,7 +872,7 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
 
         this.groupId = groupId;
         this.groupPositions = new ArrayList<>(positions);
-        this.groupButtons.clear();
+        this.groupButtons = buttons == null ? new ArrayList<>() : new ArrayList<>(buttons);
         this.groupType = GroupType.PHASE;
         this.markerId = "";
         this.buttonWaitSeconds = 0;
@@ -1762,13 +1771,14 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
         cycleStartGameTime = level.getGameTime() - offset;
         currentActivePhase = phaseIndex;
         currentTick = 0;
+        publishRailSignals();
     }
 
     public void scheduleCrosswalkOverride(int mode, int delayTicks, int durationTicks) {
         if (mode != OVERRIDE_TO_RED && mode != OVERRIDE_TO_GREEN) return;
         if (level == null || level .isClientSide()) return;
         if (mode == OVERRIDE_TO_GREEN && overrideMode == OVERRIDE_TO_RED) {
-            // 红灯（含恢复前的黄灯）没走完前，先排队，等它完整结束后再变绿
+            // 先排队，等红灯开始时的黄灯走完再变绿；不需要等整段红灯，末尾也不再加黄灯。
             queuedGreenDelayTicks = Math.max(0, delayTicks);
             queuedGreenDurationTicks = Math.max(20, durationTicks);
             markDirtyAndUpdate();
@@ -1802,31 +1812,31 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
         if (e2 < 0) {
             state = overrideBackupState;
         } else if (overrideMode == OVERRIDE_TO_RED) {
-            int yellowEnd = OVERRIDE_BUFFER_TICKS;
-            int totalEnd = yellowEnd + overrideDurationTicks;
-            int tail = Math.min(OVERRIDE_BUFFER_TICKS, overrideDurationTicks);
-            int redEnd = totalEnd - tail;
+            int yellowEnd = Math.min(OVERRIDE_BUFFER_TICKS, overrideDurationTicks);
+            int totalEnd = overrideDurationTicks;
             if (e2 < yellowEnd) {
                 state = supportsYellow()
                         ? TrafficLightsBlock.LightState.YELLOW : TrafficLightsBlock.LightState.RED;
-            } else if (e2 < redEnd) {
-                state = TrafficLightsBlock.LightState.RED;
+            } else if (queuedGreenDurationTicks > 0) {
+                // 排队绿灯只等开始的黄灯走完，之后直接开始绿灯。
+                startQueuedGreen();
+                return;
             } else if (e2 < totalEnd) {
-                // 恢复前三秒先黄灯（无黄灯则红灯），之后才回到原状态
-                state = supportsYellow()
-                        ? TrafficLightsBlock.LightState.YELLOW : TrafficLightsBlock.LightState.RED;
+                state = TrafficLightsBlock.LightState.RED;
             } else {
-                if (queuedGreenDurationTicks > 0) {
-                    startQueuedGreen();
-                } else {
-                    finishOverride();
-                }
+                // 红灯结束直接恢复原状态（红切绿不再插入黄灯）。
+                finishOverride();
                 return;
             }
         } else {
-            int tail = Math.min(OVERRIDE_BUFFER_TICKS, overrideDurationTicks);
+            // 先保持原本颜色 3 秒，再绿灯，最后 3 秒黄灯（无黄则红）。
+            int leadEnd = Math.min(OVERRIDE_BUFFER_TICKS, overrideDurationTicks);
+            int tail = Math.min(OVERRIDE_BUFFER_TICKS,
+                    Math.max(0, overrideDurationTicks - leadEnd));
             int greenEnd = overrideDurationTicks - tail;
-            if (e2 < greenEnd) {
+            if (e2 < leadEnd) {
+                state = overrideBackupState;
+            } else if (e2 < greenEnd) {
                 state = TrafficLightsBlock.LightState.GREEN;
             } else if (e2 < overrideDurationTicks) {
                 state = supportsYellow()
@@ -1885,27 +1895,31 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
         if (e2 < 0) {
             remaining = (int) ((-e2 + 19L) / 20L);
         } else if (overrideMode == OVERRIDE_TO_RED) {
-            int yellowEnd = OVERRIDE_BUFFER_TICKS;
-            int totalEnd = yellowEnd + overrideDurationTicks;
-            int tail = Math.min(OVERRIDE_BUFFER_TICKS, overrideDurationTicks);
-            int redEnd = totalEnd - tail;
+            int yellowEnd = Math.min(OVERRIDE_BUFFER_TICKS, overrideDurationTicks);
+            int totalEnd = overrideDurationTicks;
             if (e2 < yellowEnd) {
                 color = supportsYellow() ? "黄灯" : "红灯";
                 remaining = (yellowEnd - e2 + 19) / 20;
-            } else if (e2 < redEnd) {
-                color = "红灯";
-                remaining = (redEnd - e2 + 19) / 20;
             } else if (e2 < totalEnd) {
-                color = supportsYellow() ? "黄灯" : "红灯";
+                color = "红灯";
                 remaining = (totalEnd - e2 + 19) / 20;
             } else {
                 color = "无";
                 remaining = -1;
             }
         } else {
-            int tail = Math.min(OVERRIDE_BUFFER_TICKS, overrideDurationTicks);
+            int leadEnd = Math.min(OVERRIDE_BUFFER_TICKS, overrideDurationTicks);
+            int tail = Math.min(OVERRIDE_BUFFER_TICKS,
+                    Math.max(0, overrideDurationTicks - leadEnd));
             int greenEnd = overrideDurationTicks - tail;
-            if (e2 < greenEnd) {
+            if (e2 < leadEnd) {
+                color = switch (overrideBackupState) {
+                    case GREEN -> "绿灯";
+                    case YELLOW -> "黄灯";
+                    default -> "红灯";
+                };
+                remaining = (leadEnd - e2 + 19) / 20;
+            } else if (e2 < greenEnd) {
                 color = "绿灯";
                 remaining = (greenEnd - e2 + 19) / 20;
             } else if (e2 < overrideDurationTicks) {

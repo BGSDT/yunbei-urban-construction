@@ -40,7 +40,8 @@ final class Mtr4RailBackend implements MtrRailBackend {
         try {
             final Class<?> clientDataClass = findClientDataClass();
             getInstance = clientDataClass.getMethod("getInstance");
-            positionsToRail = clientDataClass.getField("positionsToRail");
+            positionsToRail = findField(clientDataClass, "positionsToRail");
+            if (positionsToRail == null) throw new NoSuchFieldException("positionsToRail");
 
             final Class<?> positionClass = Class.forName("org.mtr.core.data.Position");
             newPosition = positionClass.getConstructor(long.class, long.class, long.class);
@@ -49,7 +50,8 @@ final class Mtr4RailBackend implements MtrRailBackend {
             posGetZ = positionClass.getMethod("getZ");
 
             final Class<?> railClass = Class.forName("org.mtr.core.data.Rail");
-            railMath = railClass.getField("railMath");
+            railMath = findField(railClass, "railMath");
+            if (railMath == null) throw new NoSuchFieldException("railMath");
 
             final Class<?> railMathClass = Class.forName("org.mtr.core.data.RailMath");
             mathGetLength = railMathClass.getMethod("getLength");
@@ -65,6 +67,23 @@ final class Mtr4RailBackend implements MtrRailBackend {
             ready = false;
         }
         return ready;
+    }
+
+    private static Field findField(Class<?> type, String name) {
+        Class<?> current = type;
+        while (current != null) {
+            try {
+                final Field field = current.getDeclaredField(name);
+                try {
+                    field.setAccessible(true);
+                } catch (Throwable ignored) {
+                }
+                return field;
+            } catch (NoSuchFieldException ignored) {
+                current = current.getSuperclass();
+            }
+        }
+        return null;
     }
 
     private static Class<?> findClientDataClass() throws ClassNotFoundException {

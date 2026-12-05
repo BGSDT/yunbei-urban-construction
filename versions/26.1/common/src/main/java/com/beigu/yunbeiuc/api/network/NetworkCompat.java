@@ -24,6 +24,7 @@ public final class NetworkCompat {
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, IdAdapter.mc(id), receiver::receive);
     }
 
+
     public static FriendlyByteBuf newBuffer() {
         return new RegistryFriendlyByteBuf(Unpooled.buffer(), registryAccess());
     }

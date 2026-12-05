@@ -8,6 +8,7 @@ import com.beigu.yunbeiuc.api.text.Text;
 import com.beigu.yunbeiuc.block.custom.traffic.TrafficLightsPavementIntegrationBlock;
 import com.beigu.yunbeiuc.entity.CrosswalkButtonBlockEntity;
 import com.beigu.yunbeiuc.entity.TrafficLightsBlockEntity;
+import com.beigu.yunbeiuc.signal.mtr.RailRaycast;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -238,12 +239,10 @@ public class LinkWand extends ItemCompat {
         final String groupId = UUID.randomUUID().toString();
         final List<BlockPos> finalPositions = new ArrayList<>(session.lights);
         final List<BlockPos> finalButtons = new ArrayList<>(session.buttons);
-        final TrafficLightsBlockEntity.GroupType type = markerGroup
-                ? TrafficLightsBlockEntity.GroupType.MARKER
-                : TrafficLightsBlockEntity.GroupType.PHASE;
+        // 链接时只建组，不直接把组切换成标识符组；类型交给时间表页面选择，保存后才生效。
         for (BlockPos linkedPos : finalPositions) {
             if (world.getBlockEntity(linkedPos) instanceof TrafficLightsBlockEntity tl) {
-                tl.setGroup(groupId, finalPositions, type, finalButtons);
+                tl.setGroup(groupId, finalPositions, TrafficLightsBlockEntity.GroupType.PHASE, finalButtons);
             }
         }
         if (markerGroup) {
@@ -256,17 +255,17 @@ public class LinkWand extends ItemCompat {
 
         final BlockPos anchor = finalPositions.get(0);
         int linked = 0;
-        if (!markerGroup && world.getBlockEntity(anchor) instanceof TrafficLightsBlockEntity group) {
+        if (world.getBlockEntity(anchor) instanceof TrafficLightsBlockEntity group) {
             for (BlockPos[] rail : session.rails) {
                 if (group.addRailBinding(rail[0], rail[1], player)) linked++;
             }
         }
 
         if (markerGroup) {
-            ApiCompat.message(player, Text.literal("§a已创建标识符组：§6" + finalPositions.size()
+            ApiCompat.message(player, Text.literal("§a已创建按钮组：§6" + finalPositions.size()
                     + " §a盏灯 / §6" + finalButtons.size() + " §a个按钮"), true);
             ApiCompat.message(player, Text.literal("§7请用 §e普通魔杖 §7右键红绿灯打开时间表，"
-                    + "页面会自动填入标识 A1…An，保存后才应用。"), true);
+                    + "默认就是标识符页，填完保存后才切换为标识符组。"), true);
         } else {
             ApiCompat.message(player, Text.literal("§a已成功链接 §6§l" + finalPositions.size()
                     + " §a个红绿灯" + (linked > 0 ? "§a，并链接了 §6§l" + linked + " §a条线路" : "")), true);
@@ -304,6 +303,9 @@ public class LinkWand extends ItemCompat {
     }
 
     private static boolean isMtrRailNode(Level level, BlockPos pos) {
+        // 方速万向节点、ANTE 直线节点都继承 mtr.block.BlockNode，按类识别；
+        // mtr:rail 的 ID 判断保留，兼容没有 BlockNode 类的 MTR 4 构建。
+        if (RailRaycast.isRailNode(level, pos)) return true;
         try {
             final Id id = VersionServices.registries().blockId(level.getBlockState(pos).getBlock());
             return id != null && "mtr".equals(id.namespace()) && "rail".equals(id.path());

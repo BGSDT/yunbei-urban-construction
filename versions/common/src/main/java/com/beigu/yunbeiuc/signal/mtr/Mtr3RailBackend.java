@@ -14,10 +14,14 @@ final class Mtr3RailBackend implements MtrRailBackend {
 
     private static boolean railApiTried;
     private static boolean railApiReady;
-    private static Method getInstance;
-    private static Method getRailsMap;
     private static Method railGetLength;
     private static Method railGetPosition;
+
+    private static boolean serverApiTried;
+    private static boolean serverApiReady;
+    private static Method getInstance;
+    private static Method getRailsMap;
+    private static Field serverRailsField;
 
     private static boolean clientApiTried;
     private static Field clientRailsField;
@@ -27,25 +31,63 @@ final class Mtr3RailBackend implements MtrRailBackend {
         return MtrVersion.MTR3;
     }
 
+    // 轨道几何（getLength / getPosition）与 MTR 版本分支无关，单独初始化：
+    // 即使某个 MTR 3 构建没有 getRailsMap()，客户端瞄准也不能跟着失效。
     private static synchronized boolean initRailApi() {
         if (railApiTried) return railApiReady;
         railApiTried = true;
         try {
-            final Class<?> dataClass = Class.forName("mtr.data.RailwayData");
             final Class<?> railClass = Class.forName("mtr.data.Rail");
-            getInstance = dataClass.getMethod("getInstance", Level.class);
-            getRailsMap = dataClass.getMethod("getRailsMap");
             railGetLength = railClass.getMethod("getLength");
             railGetPosition = railClass.getMethod("getPosition", double.class);
             railApiReady = true;
         } catch (Throwable t) {
-            getInstance = null;
-            getRailsMap = null;
             railGetLength = null;
             railGetPosition = null;
             railApiReady = false;
         }
         return railApiReady;
+    }
+
+    // 服务端轨道表：优先 getRailsMap()，没有该方法时退回反射字段 rails（不同 MTR 3 分支命名不一致）。
+    private static synchronized boolean initServerApi() {
+        if (serverApiTried) return serverApiReady;
+        serverApiTried = true;
+        try {
+            final Class<?> dataClass = Class.forName("mtr.data.RailwayData");
+            getInstance = dataClass.getMethod("getInstance", Level.class);
+            try {
+                getRailsMap = dataClass.getMethod("getRailsMap");
+            } catch (NoSuchMethodException e) {
+                getRailsMap = null;
+                serverRailsField = findField(dataClass, "rails");
+                if (serverRailsField == null) throw e;
+            }
+            serverApiReady = true;
+        } catch (Throwable t) {
+            getInstance = null;
+            getRailsMap = null;
+            serverRailsField = null;
+            serverApiReady = false;
+        }
+        return serverApiReady;
+    }
+
+    private static Field findField(Class<?> type, String name) {
+        Class<?> current = type;
+        while (current != null) {
+            try {
+                final Field field = current.getDeclaredField(name);
+                try {
+                    field.setAccessible(true);
+                } catch (Throwable ignored) {
+                }
+                return field;
+            } catch (NoSuchFieldException ignored) {
+                current = current.getSuperclass();
+            }
+        }
+        return null;
     }
 
     private static synchronized Field initClientApi() {
@@ -75,11 +117,13 @@ final class Mtr3RailBackend implements MtrRailBackend {
 
     @SuppressWarnings("unchecked")
     private static Map<BlockPos, Map<BlockPos, Object>> serverRails(Level level) {
-        if (!initRailApi() || level == null) return null;
+        if (!initServerApi() || level == null) return null;
         try {
             final Object data = getInstance.invoke(null, level);
             if (data == null) return null;
-            final Object mapObject = getRailsMap.invoke(data);
+            final Object mapObject = getRailsMap != null
+                    ? getRailsMap.invoke(data)
+                    : serverRailsField.get(data);
             if (mapObject instanceof Map<?, ?> map) {
                 return (Map<BlockPos, Map<BlockPos, Object>>) map;
             }

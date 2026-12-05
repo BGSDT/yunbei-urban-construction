@@ -34,9 +34,9 @@ public class EditorModeSelectScreen extends Screen {
         card2X = card1X + cardW + 12;
         cardY = panelY + 40;
 
-        this.addDrawableChild(ButtonWidget.builderCompat(Text.literal("使用精简页面"),
+        this.addDrawableChild(ButtonWidget.builderCompat(Text.literal("使用精简模式"),
                 b -> choose(false)).dimensions(card1X + 12, cardY + cardH - 30, cardW - 24, 20).build());
-        this.addDrawableChild(ButtonWidget.builderCompat(Text.literal("使用复杂页面"),
+        this.addDrawableChild(ButtonWidget.builderCompat(Text.literal("使用专业模式"),
                 b -> choose(true)).dimensions(card2X + 12, cardY + cardH - 30, cardW - 24, 20).build());
     }
 
@@ -62,8 +62,8 @@ public class EditorModeSelectScreen extends Screen {
                 Text.literal("首次使用选择后会自动记住，可在编辑器中随时切换"),
                 panelX + panelW / 2, panelY + 26, 0xFFAAAAAA);
 
-        drawCard(context, card1X, cardY, cardW, cardH, "精简页面", false);
-        drawCard(context, card2X, cardY, cardW, cardH, "复杂页面", true);
+        drawCard(context, card1X, cardY, cardW, cardH, "精简模式", false);
+        drawCard(context, card2X, cardY, cardW, cardH, "专业模式", true);
 
         super.render(context, mouseX, mouseY, delta);
     }
