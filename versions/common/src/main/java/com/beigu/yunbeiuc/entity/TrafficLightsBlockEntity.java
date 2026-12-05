@@ -58,6 +58,28 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
     private boolean cycleActive = false;
     private long cycleStartGameTime = Long.MIN_VALUE;
 
+    private static final int MAX_MARKER_LENGTH = 8;
+    private static final int OVERRIDE_BUFFER_TICKS = 3 * 20;
+    private static final int OVERRIDE_NONE = 0;
+    private static final int OVERRIDE_TO_RED = 1;
+    private static final int OVERRIDE_TO_GREEN = 2;
+
+    private GroupType groupType = GroupType.PHASE;
+    private String markerId = "";
+    private int buttonWaitSeconds = 0;
+    private List<BlockPos> groupButtons = new ArrayList<>();
+
+    private int phaseButtonTargetPhase = -1;
+    private long phaseButtonTriggerGameTime = Long.MIN_VALUE;
+
+    private int overrideMode = OVERRIDE_NONE;
+    private long overrideStartGameTime = Long.MIN_VALUE;
+    private int overrideDelayTicks = 0;
+    private int overrideDurationTicks = 0;
+    private int queuedGreenDelayTicks = 0;
+    private int queuedGreenDurationTicks = 0;
+    private TrafficLightsBlock.LightState overrideBackupState = TrafficLightsBlock.LightState.RED;
+
     private static final int YELLOW_DURATION = 3 * 20;
     private static final int FLASH_DURATION = 3 * 20;
     private static final int FLASH_INTERVAL = 10;
@@ -108,7 +130,17 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
 
         publishRailSignals();
 
-        
+        if (isMarkerGroup()) {
+            if (level.getGameTime() % 40L == 0L) {
+                verifyGroupIntegrity();
+                if (worldPosition.equals(groupAnchor())) {
+                    syncMarkerGroupConfig();
+                }
+            }
+            tickCrosswalkOverride();
+            return;
+        }
+
         if (yellowFlashAlways && !isPavementSignal()) {
             forceYellowFlashState();
             return;
@@ -126,6 +158,14 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
 
         if (cycleStartGameTime == Long.MIN_VALUE) {
             cycleStartGameTime = level.getGameTime();
+        }
+
+        if (phaseButtonTargetPhase >= 0 && level.getGameTime() >= phaseButtonTriggerGameTime) {
+            int targetPhase = phaseButtonTargetPhase;
+            phaseButtonTargetPhase = -1;
+            phaseButtonTriggerGameTime = Long.MIN_VALUE;
+            jumpToPhase(targetPhase);
+            markDirtyAndUpdate();
         }
 
         int previousPhase = currentActivePhase;
@@ -293,6 +333,7 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
 
     private void syncGroupClock() {
         if (groupId == null || groupPositions.isEmpty() || level == null || level .isClientSide()) return;
+        if (isMarkerGroup()) return;
 
         for (BlockPos pos : groupPositions) {
             if (pos.equals(this.worldPosition)) continue;
@@ -589,6 +630,12 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
     }
 
     public LightTimingInfo getLightTimingInfo() {
+        if (isMarkerGroup()) {
+            if (overrideMode != OVERRIDE_NONE) {
+                return buildOverrideTimingInfo();
+            }
+            return new LightTimingInfo("无", -1, -1, -1, -1);
+        }
         if (phaseTimes == null || phaseCount <= 0 || !cycleActive) {
             return new LightTimingInfo("无", -1, -1, -1, -1);
         }
@@ -710,9 +757,20 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
         if (groupId == null) return;
 
         stopCycle();
+        finishOverride();
 
         if (level != null && !level .isClientSide()) {
             RailSignalRegistry.removeGroup(groupAnchor());
+        }
+
+        if (level != null && !level .isClientSide()) {
+            for (BlockPos buttonPos : new ArrayList<>(groupButtons)) {
+                if (!level.isLoaded(buttonPos)) continue;
+                BlockEntity be = level.getBlockEntity(buttonPos);
+                if (be instanceof CrosswalkButtonBlockEntity button) {
+                    button.clearGroup();
+                }
+            }
         }
 
         if (level != null && !level .isClientSide() && groupPositions != null) {
@@ -720,8 +778,13 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
                 if (pos.equals(this.worldPosition)) continue;
                 BlockEntity be = level.getBlockEntity(pos);
                 if (be instanceof TrafficLightsBlockEntity tl && tl != this) {
+                    tl.finishOverride();
                     tl.groupId = null;
                     tl.groupPositions.clear();
+                    tl.groupButtons.clear();
+                    tl.groupType = GroupType.PHASE;
+                    tl.markerId = "";
+                    tl.buttonWaitSeconds = 0;
                     tl.phaseTimes = null;
                     tl.phaseCount = 0;
                     tl.phaseIndices.clear();
@@ -736,6 +799,10 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
 
         groupId = null;
         groupPositions.clear();
+        groupButtons.clear();
+        groupType = GroupType.PHASE;
+        markerId = "";
+        buttonWaitSeconds = 0;
         phaseTimes = null;
         phaseCount = 0;
         phaseIndices.clear();
@@ -763,8 +830,43 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
     }
 
     public void setGroup(String groupId, List<BlockPos> positions) {
+        setGroup(groupId, positions, GroupType.PHASE, new ArrayList<>());
+    }
+
+    public void setGroup(String groupId, List<BlockPos> positions, GroupType type, List<BlockPos> buttons) {
+        if (type == GroupType.MARKER) {
+            this.groupId = groupId;
+            this.groupPositions = new ArrayList<>(positions);
+            this.groupButtons = new ArrayList<>(buttons);
+            this.groupType = GroupType.MARKER;
+            this.phaseTimes = null;
+            this.phaseDelays = null;
+            this.phaseCount = 0;
+            this.phaseIndices.clear();
+            this.railBindings.clear();
+            this.currentTick = 0;
+            this.currentActivePhase = 0;
+            this.cycleActive = false;
+            this.cycleStartGameTime = Long.MIN_VALUE;
+            this.phaseButtonTargetPhase = -1;
+            this.phaseButtonTriggerGameTime = Long.MIN_VALUE;
+            this.overrideMode = OVERRIDE_NONE;
+            this.overrideStartGameTime = Long.MIN_VALUE;
+            this.queuedGreenDelayTicks = 0;
+            this.queuedGreenDurationTicks = 0;
+            if (level != null && !level .isClientSide()) {
+                RailSignalRegistry.removeGroup(groupAnchor());
+            }
+            markGroupStateDirty();
+            return;
+        }
+
         this.groupId = groupId;
         this.groupPositions = new ArrayList<>(positions);
+        this.groupButtons.clear();
+        this.groupType = GroupType.PHASE;
+        this.markerId = "";
+        this.buttonWaitSeconds = 0;
         this.directionType = DirectionType.STRAIGHT_CIRCLE;
         this.phaseTimes = null;
         this.phaseDelays = null;
@@ -789,9 +891,15 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
 
     public boolean setStaticState(DirectionType direction, TrafficLightsBlock.LightState color,
                                    boolean showSeconds, int fixedSeconds, Player player) {
-        if (isInGroup()) {
+        if (isInGroup() && !isMarkerGroup()) {
             if (player != null && !level .isClientSide()) {
                 ApiCompat.message(player, com.beigu.yunbeiuc.api.text.Text.literal("§c该红绿灯已加入相位组，无法单独设置静态状态！"), true);
+            }
+            return false;
+        }
+        if (isOverrideActive()) {
+            if (player != null && !level .isClientSide()) {
+                ApiCompat.message(player, com.beigu.yunbeiuc.api.text.Text.literal("§c该灯正在执行按钮覆盖，请稍后再设置静态状态！"), true);
             }
             return false;
         }
@@ -1208,6 +1316,9 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
             this.phaseIndices = new ArrayList<>();
         }
         this.groupId = nbt.contains("groupId") ? NbtCompat.getString(nbt, "groupId") : null;
+        this.groupType = GroupType.fromName(nbt.contains("groupType") ? NbtCompat.getString(nbt, "groupType") : "phase");
+        this.markerId = normalizeMarker(NbtCompat.getString(nbt, "markerId"));
+        this.buttonWaitSeconds = Math.max(0, Math.min(300, NbtCompat.getInt(nbt, "buttonWaitSeconds")));
         this.waitingAreaPatterns = nbt.contains("waitingAreaPatterns")
                 ? NbtCompat.getIntArray(nbt, "waitingAreaPatterns")
                 : new int[0];
@@ -1256,12 +1367,42 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
                 ? NbtCompat.getLong(nbt, "cycleStartGameTime")
                 : Long.MIN_VALUE;
 
+        this.phaseButtonTargetPhase = NbtCompat.getInt(nbt, "phaseButtonTargetPhase");
+        if (this.phaseButtonTargetPhase < 0) this.phaseButtonTargetPhase = -1;
+        this.phaseButtonTriggerGameTime = nbt.contains("phaseButtonTriggerGameTime")
+                ? NbtCompat.getLong(nbt, "phaseButtonTriggerGameTime")
+                : Long.MIN_VALUE;
+
+        this.overrideMode = NbtCompat.getInt(nbt, "overrideMode");
+        this.overrideStartGameTime = nbt.contains("overrideStartGameTime")
+                ? NbtCompat.getLong(nbt, "overrideStartGameTime")
+                : Long.MIN_VALUE;
+        this.overrideDelayTicks = Math.max(0, NbtCompat.getInt(nbt, "overrideDelayTicks"));
+        this.overrideDurationTicks = Math.max(0, NbtCompat.getInt(nbt, "overrideDurationTicks"));
+        this.queuedGreenDelayTicks = Math.max(0, NbtCompat.getInt(nbt, "queuedGreenDelayTicks"));
+        this.queuedGreenDurationTicks = Math.max(0, NbtCompat.getInt(nbt, "queuedGreenDurationTicks"));
+        try {
+            this.overrideBackupState = TrafficLightsBlock.LightState.valueOf(
+                    NbtCompat.getString(nbt, "overrideBackupState"));
+        } catch (IllegalArgumentException ex) {
+            this.overrideBackupState = TrafficLightsBlock.LightState.RED;
+        }
+
         if (nbt.contains("groupPositions")) {
             CompoundTag positionsTag = NbtCompat.getCompound(nbt, "groupPositions");
             int size = NbtCompat.getInt(positionsTag, "size");
             groupPositions.clear();
             for (int i = 0; i < size; i++) {
                 groupPositions.add(readPos(positionsTag, i));
+            }
+        }
+
+        groupButtons = new ArrayList<>();
+        if (nbt.contains("groupButtons")) {
+            CompoundTag buttonsTag = NbtCompat.getCompound(nbt, "groupButtons");
+            int size = NbtCompat.getInt(buttonsTag, "size");
+            for (int i = 0; i < size; i++) {
+                groupButtons.add(readPos(buttonsTag, i));
             }
         }
 
@@ -1308,6 +1449,37 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
 
         if (groupId != null) {
             nbt.putString("groupId", groupId);
+        }
+
+        nbt.putString("groupType", groupType.getName());
+        if (markerId != null && !markerId.isEmpty()) {
+            nbt.putString("markerId", markerId);
+        }
+        nbt.putInt("buttonWaitSeconds", buttonWaitSeconds);
+        if (groupButtons != null && !groupButtons.isEmpty()) {
+            CompoundTag buttonsTag = new CompoundTag();
+            buttonsTag.putInt("size", groupButtons.size());
+            for (int i = 0; i < groupButtons.size(); i++) {
+                buttonsTag.put("pos" + i, writePos(groupButtons.get(i)));
+            }
+            nbt.put("groupButtons", buttonsTag);
+        }
+
+        nbt.putInt("phaseButtonTargetPhase", phaseButtonTargetPhase);
+        if (phaseButtonTriggerGameTime != Long.MIN_VALUE) {
+            nbt.putLong("phaseButtonTriggerGameTime", phaseButtonTriggerGameTime);
+        }
+
+        nbt.putInt("overrideMode", overrideMode);
+        if (overrideStartGameTime != Long.MIN_VALUE) {
+            nbt.putLong("overrideStartGameTime", overrideStartGameTime);
+        }
+        nbt.putInt("overrideDelayTicks", overrideDelayTicks);
+        nbt.putInt("overrideDurationTicks", overrideDurationTicks);
+        nbt.putInt("queuedGreenDelayTicks", queuedGreenDelayTicks);
+        nbt.putInt("queuedGreenDurationTicks", queuedGreenDurationTicks);
+        if (overrideMode != OVERRIDE_NONE) {
+            nbt.putString("overrideBackupState", overrideBackupState.name());
         }
 
         nbt.putInt("phaseCount", phaseCount);
@@ -1396,6 +1568,379 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
 
     public void markGroupStateDirty() {
         markDirtyAndUpdate();
+    }
+
+    public boolean isMarkerGroup() {
+        return groupType == GroupType.MARKER && groupId != null;
+    }
+
+    public GroupType getGroupType() {
+        return groupType;
+    }
+
+    public String getMarkerId() {
+        return markerId == null ? "" : markerId;
+    }
+
+    public int getButtonWaitSeconds() {
+        return buttonWaitSeconds;
+    }
+
+    public List<BlockPos> getGroupButtons() {
+        return Collections.unmodifiableList(groupButtons);
+    }
+
+    public boolean isOverrideActive() {
+        return overrideMode != OVERRIDE_NONE;
+    }
+
+    public void setGroupType(GroupType type) {
+        GroupType target = type == null ? GroupType.PHASE : type;
+        if (this.groupType == target) return;
+        this.groupType = target;
+        if (target == GroupType.MARKER) {
+            finishOverride();
+            phaseButtonTargetPhase = -1;
+            phaseButtonTriggerGameTime = Long.MIN_VALUE;
+            cycleActive = false;
+            phaseTimes = null;
+            phaseDelays = null;
+            phaseCount = 0;
+            phaseIndices.clear();
+            railBindings.clear();
+            if (level != null && !level .isClientSide()) {
+                RailSignalRegistry.removeGroup(groupAnchor());
+            }
+        }
+        if (level != null && !level .isClientSide() && worldPosition.equals(groupAnchor())) {
+            broadcastGroupConfig();
+        }
+        markGroupStateDirty();
+    }
+
+    public void setButtonWaitSeconds(int seconds) {
+        this.buttonWaitSeconds = Math.max(0, Math.min(300, seconds));
+        if (level != null && !level .isClientSide() && worldPosition.equals(groupAnchor())) {
+            broadcastGroupConfig();
+        }
+        markGroupStateDirty();
+    }
+
+    public static String normalizeMarker(String raw) {
+        if (raw == null) return "";
+        String cleaned = raw.trim().replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
+        return cleaned.length() > MAX_MARKER_LENGTH ? cleaned.substring(0, MAX_MARKER_LENGTH) : cleaned;
+    }
+
+    public boolean setMarkerId(String id, Player player) {
+        String cleaned = normalizeMarker(id);
+        if (cleaned.isEmpty()) {
+            if (player != null && level != null && !level .isClientSide()) {
+                ApiCompat.message(player, com.beigu.yunbeiuc.api.text.Text.literal("§c标识不能为空，只能使用字母和数字！"), true);
+            }
+            return false;
+        }
+        if (isInGroup() && markerExistsInGroup(cleaned, worldPosition)) {
+            if (player != null && level != null && !level .isClientSide()) {
+                ApiCompat.message(player, com.beigu.yunbeiuc.api.text.Text.literal("§c标识 §6" + cleaned + " §c已被本组其他红绿灯使用！"), true);
+            }
+            return false;
+        }
+        this.markerId = cleaned;
+        markGroupStateDirty();
+        return true;
+    }
+
+    public void removeButtonBinding(BlockPos buttonPos) {
+        if (groupButtons.remove(buttonPos)) {
+            if (level != null && !level .isClientSide() && worldPosition.equals(groupAnchor())) {
+                broadcastGroupConfig();
+            }
+            markGroupStateDirty();
+        }
+    }
+
+    private boolean markerExistsInGroup(String candidate, BlockPos exclude) {
+        if (level == null || candidate == null || candidate.isEmpty()) return false;
+        for (BlockPos pos : groupPositions) {
+            if (pos.equals(exclude)) continue;
+            if (!level.isLoaded(pos)) continue;
+            BlockEntity be = level.getBlockEntity(pos);
+            if (be instanceof TrafficLightsBlockEntity tl && candidate.equalsIgnoreCase(tl.markerId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void broadcastGroupConfig() {
+        if (level == null || level .isClientSide() || groupPositions.isEmpty()) return;
+        if (!worldPosition.equals(groupAnchor())) return;
+        for (BlockPos pos : groupPositions) {
+            if (pos.equals(worldPosition)) {
+                markGroupStateDirty();
+                continue;
+            }
+            if (!level.isLoaded(pos)) continue;
+            BlockEntity be = level.getBlockEntity(pos);
+            if (be instanceof TrafficLightsBlockEntity tl) {
+                tl.groupType = this.groupType;
+                tl.buttonWaitSeconds = this.buttonWaitSeconds;
+                tl.groupButtons = new ArrayList<>(this.groupButtons);
+                if (this.groupType == GroupType.MARKER) {
+                    tl.cycleActive = false;
+                    tl.phaseTimes = null;
+                    tl.phaseDelays = null;
+                    tl.phaseCount = 0;
+                    tl.phaseIndices.clear();
+                    tl.railBindings.clear();
+                    tl.cycleStartGameTime = Long.MIN_VALUE;
+                }
+                tl.markGroupStateDirty();
+            }
+        }
+    }
+
+    private void syncMarkerGroupConfig() {
+        if (level == null || level .isClientSide() || !isMarkerGroup()) return;
+        for (BlockPos pos : groupPositions) {
+            if (pos.equals(worldPosition)) continue;
+            if (!level.isLoaded(pos)) continue;
+            BlockEntity be = level.getBlockEntity(pos);
+            if (!(be instanceof TrafficLightsBlockEntity tl)) continue;
+            boolean changed = false;
+            if (tl.groupType != this.groupType) {
+                tl.groupType = this.groupType;
+                if (this.groupType == GroupType.MARKER) {
+                    tl.cycleActive = false;
+                    tl.phaseTimes = null;
+                    tl.phaseDelays = null;
+                    tl.phaseCount = 0;
+                    tl.phaseIndices.clear();
+                    tl.railBindings.clear();
+                    tl.cycleStartGameTime = Long.MIN_VALUE;
+                }
+                changed = true;
+            }
+            if (tl.buttonWaitSeconds != this.buttonWaitSeconds) {
+                tl.buttonWaitSeconds = this.buttonWaitSeconds;
+                changed = true;
+            }
+            if (!tl.groupButtons.equals(this.groupButtons)) {
+                tl.groupButtons = new ArrayList<>(this.groupButtons);
+                changed = true;
+            }
+            if (changed) {
+                tl.markGroupStateDirty();
+            }
+        }
+    }
+
+    public boolean supportsYellow() {
+        return !isPavementSignal();
+    }
+
+    public boolean schedulePhaseJump(int phaseIndex, int waitSeconds) {
+        if (level == null || level .isClientSide()) return false;
+        if (phaseTimes == null || phaseCount <= 0) return false;
+        if (phaseIndex < 0 || phaseIndex >= phaseCount) return false;
+        this.phaseButtonTargetPhase = phaseIndex;
+        this.phaseButtonTriggerGameTime = level.getGameTime()
+                + Math.max(0, Math.min(300, waitSeconds)) * 20L;
+        markDirtyAndUpdate();
+        return true;
+    }
+
+    private void jumpToPhase(int phaseIndex) {
+        if (phaseTimes == null || phaseCount <= 0 || level == null) return;
+        if (phaseIndex < 0 || phaseIndex >= phaseCount) phaseIndex = 0;
+        long offset = 0L;
+        for (int i = 0; i < phaseIndex; i++) {
+            offset += (long) Math.max(1, phaseTimes[i]) * 20L;
+        }
+        cycleActive = true;
+        cycleStartGameTime = level.getGameTime() - offset;
+        currentActivePhase = phaseIndex;
+        currentTick = 0;
+    }
+
+    public void scheduleCrosswalkOverride(int mode, int delayTicks, int durationTicks) {
+        if (mode != OVERRIDE_TO_RED && mode != OVERRIDE_TO_GREEN) return;
+        if (level == null || level .isClientSide()) return;
+        if (mode == OVERRIDE_TO_GREEN && overrideMode == OVERRIDE_TO_RED) {
+            // 红灯（含恢复前的黄灯）没走完前，先排队，等它完整结束后再变绿
+            queuedGreenDelayTicks = Math.max(0, delayTicks);
+            queuedGreenDurationTicks = Math.max(20, durationTicks);
+            markDirtyAndUpdate();
+            return;
+        }
+        if (mode == OVERRIDE_TO_RED) {
+            queuedGreenDelayTicks = 0;
+            queuedGreenDurationTicks = 0;
+        }
+        if (overrideMode == OVERRIDE_NONE) {
+            BlockState state = getBlockState();
+            if (state.hasProperty(TrafficLightsBlock.LIGHT_STATE)) {
+                overrideBackupState = state.getValue(TrafficLightsBlock.LIGHT_STATE);
+            }
+        }
+        overrideMode = mode;
+        overrideStartGameTime = level.getGameTime();
+        overrideDelayTicks = Math.max(0, delayTicks);
+        overrideDurationTicks = Math.max(20, durationTicks);
+        applyOverrideState(overrideBackupState);
+        markDirtyAndUpdate();
+    }
+
+    public void tickCrosswalkOverride() {
+        if (overrideMode == OVERRIDE_NONE || level == null || level .isClientSide()) return;
+        long elapsed = level.getGameTime() - overrideStartGameTime;
+        if (elapsed < 0L) elapsed = 0L;
+        int e2 = (int) Math.min(Integer.MAX_VALUE, elapsed) - overrideDelayTicks;
+
+        TrafficLightsBlock.LightState state;
+        if (e2 < 0) {
+            state = overrideBackupState;
+        } else if (overrideMode == OVERRIDE_TO_RED) {
+            int yellowEnd = OVERRIDE_BUFFER_TICKS;
+            int totalEnd = yellowEnd + overrideDurationTicks;
+            int tail = Math.min(OVERRIDE_BUFFER_TICKS, overrideDurationTicks);
+            int redEnd = totalEnd - tail;
+            if (e2 < yellowEnd) {
+                state = supportsYellow()
+                        ? TrafficLightsBlock.LightState.YELLOW : TrafficLightsBlock.LightState.RED;
+            } else if (e2 < redEnd) {
+                state = TrafficLightsBlock.LightState.RED;
+            } else if (e2 < totalEnd) {
+                // 恢复前三秒先黄灯（无黄灯则红灯），之后才回到原状态
+                state = supportsYellow()
+                        ? TrafficLightsBlock.LightState.YELLOW : TrafficLightsBlock.LightState.RED;
+            } else {
+                if (queuedGreenDurationTicks > 0) {
+                    startQueuedGreen();
+                } else {
+                    finishOverride();
+                }
+                return;
+            }
+        } else {
+            int tail = Math.min(OVERRIDE_BUFFER_TICKS, overrideDurationTicks);
+            int greenEnd = overrideDurationTicks - tail;
+            if (e2 < greenEnd) {
+                state = TrafficLightsBlock.LightState.GREEN;
+            } else if (e2 < overrideDurationTicks) {
+                state = supportsYellow()
+                        ? TrafficLightsBlock.LightState.YELLOW : TrafficLightsBlock.LightState.RED;
+            } else {
+                finishOverride();
+                return;
+            }
+        }
+        applyOverrideState(state);
+    }
+
+    private void applyOverrideState(TrafficLightsBlock.LightState state) {
+        BlockState current = getBlockState();
+        if (!current.hasProperty(TrafficLightsBlock.LIGHT_STATE)) return;
+        if (current.getValue(TrafficLightsBlock.LIGHT_STATE) == state) return;
+        level.setBlock(worldPosition, current.setValue(TrafficLightsBlock.LIGHT_STATE, state),
+                VersionServices.blocks().updateAll());
+    }
+
+    private void finishOverride() {
+        if (overrideMode == OVERRIDE_NONE) return;
+        if (level != null && !level .isClientSide()) {
+            applyOverrideState(overrideBackupState);
+        }
+        overrideMode = OVERRIDE_NONE;
+        overrideStartGameTime = Long.MIN_VALUE;
+        overrideDelayTicks = 0;
+        overrideDurationTicks = 0;
+        queuedGreenDelayTicks = 0;
+        queuedGreenDurationTicks = 0;
+        markDirtyAndUpdate();
+    }
+
+    private void startQueuedGreen() {
+        if (level == null || level .isClientSide()) return;
+        overrideMode = OVERRIDE_TO_GREEN;
+        overrideStartGameTime = level.getGameTime();
+        overrideDelayTicks = Math.max(0, queuedGreenDelayTicks);
+        overrideDurationTicks = Math.max(20, queuedGreenDurationTicks);
+        queuedGreenDelayTicks = 0;
+        queuedGreenDurationTicks = 0;
+        applyOverrideState(overrideBackupState);
+        markDirtyAndUpdate();
+    }
+
+    private LightTimingInfo buildOverrideTimingInfo() {
+        if (level == null || overrideMode == OVERRIDE_NONE) {
+            return new LightTimingInfo("无", -1, -1, -1, -1);
+        }
+        long elapsed = level.getGameTime() - overrideStartGameTime;
+        if (elapsed < 0L) elapsed = 0L;
+        int e2 = (int) Math.min(Integer.MAX_VALUE, elapsed) - overrideDelayTicks;
+        String color = "等待";
+        int remaining;
+        if (e2 < 0) {
+            remaining = (int) ((-e2 + 19L) / 20L);
+        } else if (overrideMode == OVERRIDE_TO_RED) {
+            int yellowEnd = OVERRIDE_BUFFER_TICKS;
+            int totalEnd = yellowEnd + overrideDurationTicks;
+            int tail = Math.min(OVERRIDE_BUFFER_TICKS, overrideDurationTicks);
+            int redEnd = totalEnd - tail;
+            if (e2 < yellowEnd) {
+                color = supportsYellow() ? "黄灯" : "红灯";
+                remaining = (yellowEnd - e2 + 19) / 20;
+            } else if (e2 < redEnd) {
+                color = "红灯";
+                remaining = (redEnd - e2 + 19) / 20;
+            } else if (e2 < totalEnd) {
+                color = supportsYellow() ? "黄灯" : "红灯";
+                remaining = (totalEnd - e2 + 19) / 20;
+            } else {
+                color = "无";
+                remaining = -1;
+            }
+        } else {
+            int tail = Math.min(OVERRIDE_BUFFER_TICKS, overrideDurationTicks);
+            int greenEnd = overrideDurationTicks - tail;
+            if (e2 < greenEnd) {
+                color = "绿灯";
+                remaining = (greenEnd - e2 + 19) / 20;
+            } else if (e2 < overrideDurationTicks) {
+                color = supportsYellow() ? "黄灯" : "红灯";
+                remaining = (overrideDurationTicks - e2 + 19) / 20;
+            } else {
+                color = "无";
+                remaining = -1;
+            }
+        }
+        return new LightTimingInfo(color, remaining, -1, -1, -1);
+    }
+
+    public enum GroupType {
+        PHASE("phase"),
+        MARKER("marker");
+
+        private final String name;
+
+        GroupType(String name) {
+            this.name = name;
+        }
+
+        public String getName() {
+            return name;
+        }
+
+        public static GroupType fromName(String name) {
+            for (GroupType type : values()) {
+                if (type.name.equals(name)) {
+                    return type;
+                }
+            }
+            return PHASE;
+        }
     }
 
     public enum DirectionType {

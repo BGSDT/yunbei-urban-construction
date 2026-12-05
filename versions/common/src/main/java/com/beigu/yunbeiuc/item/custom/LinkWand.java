@@ -6,6 +6,7 @@ import com.beigu.yunbeiuc.api.mapper.ItemCompat;
 import com.beigu.yunbeiuc.api.mapper.VersionServices;
 import com.beigu.yunbeiuc.api.text.Text;
 import com.beigu.yunbeiuc.block.custom.traffic.TrafficLightsPavementIntegrationBlock;
+import com.beigu.yunbeiuc.entity.CrosswalkButtonBlockEntity;
 import com.beigu.yunbeiuc.entity.TrafficLightsBlockEntity;
 
 import net.minecraft.core.BlockPos;
@@ -37,11 +38,13 @@ public class LinkWand extends ItemCompat {
 
     private static final class Session {
         final List<BlockPos> lights = new CopyOnWriteArrayList<>();
+        final List<BlockPos> buttons = new CopyOnWriteArrayList<>();
         final List<BlockPos[]> rails = new CopyOnWriteArrayList<>();
         BlockPos pendingStart;
 
         void clearPending() {
             lights.clear();
+            buttons.clear();
             rails.clear();
             pendingStart = null;
         }
@@ -103,13 +106,17 @@ public class LinkWand extends ItemCompat {
         if (world.isClientSide()) return InteractionResult.SUCCESS;
 
         final BlockEntity blockEntity = world.getBlockEntity(pos);
-        if (!(blockEntity instanceof TrafficLightsBlockEntity)) {
-            ApiCompat.message(player, Text.literal("§c这不是一个红绿灯，也不是可链接的节点！"), true);
-            return InteractionResult.FAIL;
+        if (blockEntity instanceof TrafficLightsBlockEntity) {
+            handleLight(player, pos);
+            return InteractionResult.SUCCESS;
+        }
+        if (blockEntity instanceof CrosswalkButtonBlockEntity) {
+            handleButton(player, pos);
+            return InteractionResult.SUCCESS;
         }
 
-        handleLight(player, pos);
-        return InteractionResult.SUCCESS;
+        ApiCompat.message(player, Text.literal("§c这不是红绿灯、过街按钮或可链接节点！"), true);
+        return InteractionResult.FAIL;
     }
 
     @Override
@@ -126,7 +133,7 @@ public class LinkWand extends ItemCompat {
             final Session session = SESSIONS.get(player.getUUID());
             if (session != null) session.clearPending();
             ApiCompat.message(player, Text.literal(
-                    "§7已清空本次链接进度（待成组红绿灯 / 待链接节点 / 未完成的起点）"), true);
+                    "§7已清空本次链接进度（待成组红绿灯 / 待成组按钮 / 待链接节点 / 未完成的起点）"), true);
             return ApiCompat.UseResult.SUCCESS;
         }
         return ApiCompat.UseResult.PASS;
@@ -163,8 +170,39 @@ public class LinkWand extends ItemCompat {
         }
     }
 
+    private static void handleButton(Player player, BlockPos pos) {
+        final Level world = ApiCompat.level(player);
+        final Session session = sessionOf(player);
+        if (!(world.getBlockEntity(pos) instanceof CrosswalkButtonBlockEntity button)) return;
+
+        if (player.isShiftKeyDown()) {
+            finalizeGroup(player, world, session);
+            return;
+        }
+
+        if (button.isInGroup()) {
+            ApiCompat.message(player, Text.literal("§c该按钮已加入标识符组！"), true);
+            return;
+        }
+
+        if (session.buttons.contains(pos)) {
+            session.buttons.remove(pos);
+            ApiCompat.message(player, Text.literal("§7已移除按钮，当前待成组按钮 §6"
+                    + session.buttons.size() + " §7个"), true);
+        } else {
+            session.buttons.add(pos);
+            ApiCompat.message(player, Text.literal("§a已链接按钮 §6§l" + session.buttons.size()
+                    + " §a个 §7| §eshift+右键完成成组（含按钮将创建标识符组）"), true);
+        }
+    }
+
     private static void finalizeGroup(Player player, Level world, Session session) {
-        if (session.lights.size() < 2) {
+        if (session.lights.isEmpty()) {
+            ApiCompat.message(player, Text.literal("§c你需要至少链接1个红绿灯！"), true);
+            return;
+        }
+        final boolean markerGroup = !session.buttons.isEmpty();
+        if (!markerGroup && session.lights.size() < 2) {
             ApiCompat.message(player, Text.literal("§c你需要链接至少2个红绿灯！"), true);
             return;
         }
@@ -183,26 +221,58 @@ public class LinkWand extends ItemCompat {
             }
         }
 
+        for (BlockPos buttonPos : session.buttons) {
+            if (!(world.getBlockEntity(buttonPos) instanceof CrosswalkButtonBlockEntity button)) {
+                ApiCompat.message(player, Text.literal("§c一些已链接的按钮不再有效！"), true);
+                session.clearPending();
+                return;
+            }
+            if (button.isInGroup()) {
+                ApiCompat.message(player, Text.literal(
+                        "§c按钮 §6" + buttonPos.toShortString() + " §c已加入标识符组！"), true);
+                session.clearPending();
+                return;
+            }
+        }
+
         final String groupId = UUID.randomUUID().toString();
         final List<BlockPos> finalPositions = new ArrayList<>(session.lights);
+        final List<BlockPos> finalButtons = new ArrayList<>(session.buttons);
+        final TrafficLightsBlockEntity.GroupType type = markerGroup
+                ? TrafficLightsBlockEntity.GroupType.MARKER
+                : TrafficLightsBlockEntity.GroupType.PHASE;
         for (BlockPos linkedPos : finalPositions) {
             if (world.getBlockEntity(linkedPos) instanceof TrafficLightsBlockEntity tl) {
-                tl.setGroup(groupId, finalPositions);
+                tl.setGroup(groupId, finalPositions, type, finalButtons);
+            }
+        }
+        if (markerGroup) {
+            for (BlockPos buttonPos : finalButtons) {
+                if (world.getBlockEntity(buttonPos) instanceof CrosswalkButtonBlockEntity button) {
+                    button.bindGroup(groupId, finalPositions);
+                }
             }
         }
 
         final BlockPos anchor = finalPositions.get(0);
         int linked = 0;
-        if (world.getBlockEntity(anchor) instanceof TrafficLightsBlockEntity group) {
+        if (!markerGroup && world.getBlockEntity(anchor) instanceof TrafficLightsBlockEntity group) {
             for (BlockPos[] rail : session.rails) {
                 if (group.addRailBinding(rail[0], rail[1], player)) linked++;
             }
         }
 
-        ApiCompat.message(player, Text.literal("§a已成功链接 §6§l" + finalPositions.size()
-                + " §a个红绿灯" + (linked > 0 ? "§a，并链接了 §6§l" + linked + " §a条线路" : "")), true);
-        ApiCompat.message(player, Text.literal("§7请用 §e普通魔杖 §7右键任意已链接的红绿灯设置时间表，"
-                + "设好之前这些线路会保持红灯"), true);
+        if (markerGroup) {
+            ApiCompat.message(player, Text.literal("§a已创建标识符组：§6" + finalPositions.size()
+                    + " §a盏灯 / §6" + finalButtons.size() + " §a个按钮"), true);
+            ApiCompat.message(player, Text.literal("§7请用 §e普通魔杖 §7右键红绿灯打开时间表，"
+                    + "页面会自动填入标识 A1…An，保存后才应用。"), true);
+        } else {
+            ApiCompat.message(player, Text.literal("§a已成功链接 §6§l" + finalPositions.size()
+                    + " §a个红绿灯" + (linked > 0 ? "§a，并链接了 §6§l" + linked + " §a条线路" : "")), true);
+            ApiCompat.message(player, Text.literal("§7请用 §e普通魔杖 §7右键任意已链接的红绿灯设置时间表，"
+                    + "设好之前这些线路会保持红灯"), true);
+        }
 
         session.clearPending();
     }

@@ -81,5 +81,6 @@ public class YunbeiUrbanConstructionNeoForgeClient {
     }
 
     private static void onRenderLevelStage(RenderLevelStageEvent event) {
+        com.beigu.yunbeiuc.render.SignFramePreviewClient.render(event.getPoseStack(), Minecraft.getInstance().gameRenderer.mainCamera());
     }
 }

@@ -968,6 +968,8 @@
     "yunbeiuc:traffic_lights_pavement_green_taipei",
     "yunbeiuc:traffic_lights_waiting_area_turn_left",
     "yunbeiuc:traffic_lights_waiting_area_straight",
+    "yunbeiuc:traffic_lights_crosswalk_button_1",
+    "yunbeiuc:traffic_lights_crosswalk_button_2",
     "yunbeiuc:traffic_lights_pavement_integration_black",
     "yunbeiuc:traffic_lights_pavement_integration_gray",
     "yunbeiuc:traffic_lights_yellow_vertical",
@@ -1024,7 +1026,6 @@
     "yunbeiuc:zones_board_trucks_keep_right",
     "yunbeiuc:zones_board_white",
     "yunbeiuc:zones_board_yellow",
-    "yunbeiuc:sign_custom_expressway",
     "yunbeiuc:sign_custom_no_entry_simple",
     "yunbeiuc:sign_custom_lane_direction_simple_1",
     "yunbeiuc:sign_custom_lane_direction_simple_2",
@@ -1038,7 +1039,6 @@
     "yunbeiuc:sign_custom_zones_board_warning",
     "yunbeiuc:sign_custom_zones_board_truck_right",
     "yunbeiuc:sign_custom_zones_board_large_truck_right",
-    "yunbeiuc:sign_indication_one_way_street_left",
-    "yunbeiuc:sign_slow"
+    "yunbeiuc:sign_indication_one_way_street_left"
   ]
 }

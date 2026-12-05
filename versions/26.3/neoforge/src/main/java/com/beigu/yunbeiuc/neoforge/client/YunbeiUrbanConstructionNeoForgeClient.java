@@ -78,5 +78,6 @@ public class YunbeiUrbanConstructionNeoForgeClient {
 
     private static void onAfterTranslucentBlocks(RenderLevelStageEvent.AfterTranslucentBlocks event) {
         LinkWandRenderer.renderLinkedLightsOutline(event.getPoseStack(), Minecraft.getInstance().gameRenderer.mainCamera());
+        com.beigu.yunbeiuc.render.SignFramePreviewClient.render(event.getPoseStack(), Minecraft.getInstance().gameRenderer.mainCamera());
     }
 }

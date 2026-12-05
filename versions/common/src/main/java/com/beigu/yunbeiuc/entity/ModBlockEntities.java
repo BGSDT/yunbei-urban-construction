@@ -47,6 +47,12 @@ public class ModBlockEntities {
                             MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_ROUND_VERTICAL.get(),
                             MunicipalBlocks.TRAFFIC_LIGHTS_GRAY_ROUND_HORIZONTAL.get()));
 
+    public static final RegistrySupplier<BlockEntityType<CrosswalkButtonBlockEntity>> CROSSWALK_BUTTON_BLOCK_ENTITY =
+            BES.register("traffic_lights_crosswalk_button_entity",
+                    () -> VersionServices.blockEntities().create(CrosswalkButtonBlockEntity::new,
+                            MunicipalBlocks.TRAFFIC_LIGHTS_CROSSWALK_BUTTON_1.get(),
+                            MunicipalBlocks.TRAFFIC_LIGHTS_CROSSWALK_BUTTON_2.get()));
+
     public static final RegistrySupplier<BlockEntityType<TrafficLightsBlockEntity>> INSTRUMENT_WARNING_CROSSING_FLUORESCENT_ENTITY =
             BES.register("instrument_warning_crossing_fluorescent_entity",
                     () -> VersionServices.blockEntities().create(TrafficLightsBlockEntity::new,

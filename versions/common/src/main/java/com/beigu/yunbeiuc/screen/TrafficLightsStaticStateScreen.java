@@ -6,8 +6,11 @@ import com.beigu.yunbeiuc.api.text.Text;
 import com.beigu.yunbeiuc.block.custom.traffic.TrafficLightsBlock;
 import com.beigu.yunbeiuc.entity.TrafficLightsBlockEntity;
 import com.beigu.yunbeiuc.network.ModMessages;
+import com.beigu.yunbeiuc.network.TrafficLightsMarkerUpdatePacket;
 import com.beigu.yunbeiuc.network.TrafficLightsStaticStateUpdatePacket;
 import com.beigu.yunbeiuc.network.TrafficLightsMountTypeUpdatePacket;
+import com.beigu.yunbeiuc.api.gui.GuiPlatform;
+import com.beigu.yunbeiuc.api.mapper.VersionServices;
 import dev.architectury.networking.NetworkManager;
 import io.netty.buffer.Unpooled;
 import net.minecraft.world.level.block.Block;
@@ -35,8 +38,17 @@ public class TrafficLightsStaticStateScreen extends Screen {
     private int panelX;
     private int panelY;
 
+    private TextFieldWidget markerField;
+    private boolean markerGroup;
+    private String markerId = "";
+
+    private static final GuiPlatform GUI = VersionServices.gui();
     private static final int RIGHT_PANEL_WIDTH = 200;
     private static final int RIGHT_PANEL_HEIGHT = 270;
+
+    private int panelHeight() {
+        return markerGroup ? 300 : RIGHT_PANEL_HEIGHT;
+    }
 
     public TrafficLightsStaticStateScreen(BlockPos pos) {
         super(Text.translatable("text.yunbeiuc.traffic_lights_static_state.title"));
@@ -47,6 +59,8 @@ public class TrafficLightsStaticStateScreen extends Screen {
                 ? (TrafficLightsBlockEntity) Minecraft.getInstance().level.getBlockEntity(pos) : null;
 
         if (blockEntity != null) {
+            this.markerGroup = blockEntity.isMarkerGroup();
+            this.markerId = blockEntity.getMarkerId();
             for (DirectionOption option : options) {
                 if (option.getDirectionType() == blockEntity.getDirectionType()) {
                     this.selectedOption = option;
@@ -96,13 +110,42 @@ public class TrafficLightsStaticStateScreen extends Screen {
             int rightAreaX = this.width / 3;
             int rightAreaWidth = this.width * 2 / 3;
             this.panelX = rightAreaX + (rightAreaWidth - RIGHT_PANEL_WIDTH) / 2;
-            this.panelY = (this.height - RIGHT_PANEL_HEIGHT) / 2;
+            this.panelY = (this.height - panelHeight()) / 2;
         } else {
             this.panelX = (this.width - RIGHT_PANEL_WIDTH) / 2;
-            this.panelY = (this.height - RIGHT_PANEL_HEIGHT) / 2;
+            this.panelY = (this.height - panelHeight()) / 2;
         }
 
-        int colorButtonY = panelY + 100;
+        if (markerGroup) {
+            markerField = GUI.createTextField(this.textRenderer, panelX + 20, panelY + 42,
+                    160, 20, Text.literal("标识"));
+            GUI.setMaxLength(markerField, 8);
+            GUI.setText(markerField, markerId);
+            GUI.setChangedListener(markerField, text -> {
+                String filtered = text.toUpperCase(java.util.Locale.ROOT)
+                        .replaceAll("[^A-Za-z0-9]", "");
+                if (filtered.length() > 8) {
+                    filtered = filtered.substring(0, 8);
+                }
+                markerId = filtered;
+                if (!filtered.equals(text)) {
+                    GUI.setText(markerField, filtered);
+                }
+            });
+            this.addDrawableChild(markerField);
+        }
+
+        if (markerGroup && blockEntity != null && blockEntity.getGroupId() != null) {
+            this.addDrawableChild(ButtonWidget.builderCompat(
+                            Text.literal("组设置 / 时间表"),
+                            button -> Minecraft.getInstance().setScreen(
+                                    new TrafficLightsTimingScreen(blockEntity.getGroupId(),
+                                            blockEntity.getGroupPositions())))
+                    .dimensions(panelX + 30, panelY + 235, 140, 20)
+                    .build());
+        }
+
+        int colorButtonY = panelY + (markerGroup ? 135 : 100);
 
         if (isPavement) {
             this.addDrawableChild(
@@ -159,12 +202,12 @@ public class TrafficLightsStaticStateScreen extends Screen {
 
         this.addDrawableChild(
                 ButtonWidget.builderCompat(Text.translatable("text.yunbeiuc.traffic_lights_static_state.save"), button -> saveAndClose())
-                        .dimensions(panelX + 30, panelY + 210, 60, 20)
+                        .dimensions(panelX + 30, panelY + (markerGroup ? 260 : 210), 60, 20)
                         .build()
         );
         this.addDrawableChild(
                 ButtonWidget.builderCompat(Text.translatable("text.yunbeiuc.traffic_lights_static_state.cancel"), button -> this.close())
-                        .dimensions(panelX + 110, panelY + 210, 60, 20)
+                        .dimensions(panelX + 110, panelY + (markerGroup ? 260 : 210), 60, 20)
                         .build()
         );
 
@@ -179,7 +222,7 @@ public class TrafficLightsStaticStateScreen extends Screen {
                 ButtonWidget.builderCompat(
                         Text.literal(pendingMountType.getDisplayName()),
                         button -> toggleMountType())
-                        .dimensions(panelX + 30, panelY + 185, 140, 20)
+                        .dimensions(panelX + 30, panelY + (markerGroup ? 210 : 185), 140, 20)
                         .build()
         );
     }
@@ -230,8 +273,8 @@ public class TrafficLightsStaticStateScreen extends Screen {
             );
         }
 
-        context.fill(panelX, panelY, panelX + RIGHT_PANEL_WIDTH, panelY + RIGHT_PANEL_HEIGHT, 0xAA333333);
-        context.drawBorder(panelX, panelY, RIGHT_PANEL_WIDTH, RIGHT_PANEL_HEIGHT, 0xFFCCCCCC);
+        context.fill(panelX, panelY, panelX + RIGHT_PANEL_WIDTH, panelY + panelHeight(), 0xAA333333);
+        context.drawBorder(panelX, panelY, RIGHT_PANEL_WIDTH, panelHeight(), 0xFFCCCCCC);
 
         context.drawCenteredTextWithShadow(
                 this.textRenderer,
@@ -241,17 +284,26 @@ public class TrafficLightsStaticStateScreen extends Screen {
                 0xFFCCCCCC
         );
 
+        if (markerGroup) {
+            context.drawTextWithShadow(
+                    this.textRenderer,
+                    Text.literal("标识（字母/数字）"),
+                    panelX + 20, panelY + 28,
+                    0xFFAAAAAA
+            );
+        }
+
         context.drawTextWithShadow(
                 this.textRenderer,
                 Text.translatable("text.yunbeiuc.traffic_lights_static_state.color_label"),
-                panelX + 20, panelY + 40,
+                panelX + 20, panelY + (markerGroup ? 70 : 40),
                 0xFFAAAAAA
         );
 
         if (selectedOption != null) {
             int previewSize = 40;
             int previewX = panelX + 20;
-            int previewY = panelY + 55;
+            int previewY = panelY + (markerGroup ? 85 : 55);
             int iconColor = colorToRgb(selectedColor);
             context.fill(previewX, previewY, previewX + previewSize, previewY + previewSize, 0xFF000000 | iconColor);
             context.drawBorder(previewX, previewY, previewSize, previewSize, 0xFFFFFFFF);
@@ -261,7 +313,7 @@ public class TrafficLightsStaticStateScreen extends Screen {
                 this.textRenderer,
                 Text.literal("§e设置链接组时间序列后数据将被清除"),
                 panelX + RIGHT_PANEL_WIDTH / 2,
-                panelY + RIGHT_PANEL_HEIGHT - 12,
+                panelY + panelHeight() - 12,
                 0xFEB300
         );
 
@@ -308,6 +360,14 @@ public class TrafficLightsStaticStateScreen extends Screen {
 
             boolean showSeconds = blockEntity != null ? blockEntity.isShowSeconds() : false;
             int fixedSeconds = blockEntity != null ? blockEntity.getFixedSeconds() : 10;
+
+            if (markerGroup && markerId != null && !markerId.isEmpty()) {
+                TrafficLightsMarkerUpdatePacket markerPacket =
+                        new TrafficLightsMarkerUpdatePacket(pos, markerId);
+                FriendlyByteBuf markerBuf = NetworkCompat.newBuffer();
+                markerPacket.write(markerBuf);
+                NetworkCompat.sendToServer(ModMessages.UPDATE_TRAFFIC_LIGHTS_MARKER, markerBuf);
+            }
 
             TrafficLightsStaticStateUpdatePacket packet =
                     new TrafficLightsStaticStateUpdatePacket(pos, selectedDirection, selectedColor, showSeconds, fixedSeconds);

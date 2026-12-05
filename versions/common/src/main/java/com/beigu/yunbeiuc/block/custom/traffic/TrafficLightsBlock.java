@@ -297,7 +297,7 @@ public class TrafficLightsBlock extends TickingEntityBlock {
             if (world .isClientSide()) {
                 BlockEntity blockEntity = world.getBlockEntity(pos);
                 if (blockEntity instanceof TrafficLightsBlockEntity trafficLightsBE) {
-                    if (!trafficLightsBE.isInGroup()) {
+                    if (!trafficLightsBE.isInGroup() || trafficLightsBE.isMarkerGroup()) {
                         openStaticStateScreen(pos);
                         return ApiCompat.sidedSuccess(true);
                     }
@@ -323,6 +323,10 @@ public class TrafficLightsBlock extends TickingEntityBlock {
     private void openStaticStateScreen(BlockPos pos) {
         BlockEntity blockEntity = Minecraft.getInstance().level.getBlockEntity(pos);
         if (blockEntity instanceof TrafficLightsBlockEntity tl) {
+            if (tl.isMarkerGroup()) {
+                ApiCompat.setScreen(Minecraft.getInstance(), new TrafficLightsStaticStateScreen(pos));
+                return;
+            }
             Block currentBlock = tl.getBlockState().getBlock();
             boolean isCountdownTimer = isNamed(currentBlock, "traffic_lights_countdown_timer")
                     || isNamed(currentBlock, "traffic_lights_countdown_timer_frame");

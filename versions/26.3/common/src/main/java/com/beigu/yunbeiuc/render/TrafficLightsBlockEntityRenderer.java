@@ -491,7 +491,7 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
             return;
         }
 
-        if (!entity.hasTimings() || !entity.isInGroup()) {
+        if (!entity.isInGroup() || (!entity.isMarkerGroup() && !entity.hasTimings())) {
             return;
         }
 
@@ -508,7 +508,10 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
         if (isPavementBlock(currentBlock)) directionText = "人行道";
         if ((currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER.get() || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER_FRAME.get())) directionText = "倒计时器";
         String phaseText;
-        if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get()
+        if (entity.isMarkerGroup()) {
+            String marker = entity.getMarkerId();
+            phaseText = "标识: " + (marker == null || marker.isEmpty() ? "未分配" : marker);
+        } else if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get()
                 || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_STRAIGHT.get()) {
             TrafficLightsBlock.LightState lightState = entity.getBlockState().getValue(TrafficLightsBlock.LIGHT_STATE);
             int waitingPattern = entity.getWaitingAreaPattern(entity.getActivePhase());

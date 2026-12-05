@@ -108,6 +108,14 @@ public class TrafficLightsTimingUpdatePacket {
         }
 
         for (TrafficLightsBlockEntity tl : linkedLights) {
+            if (tl.isMarkerGroup()) {
+                ApiCompat.message(player, com.beigu.yunbeiuc.api.text.Text.literal(
+                        "§c标识符组不配置相位时间，请在时间表切换为固定相位组！"), false);
+                return;
+            }
+        }
+
+        for (TrafficLightsBlockEntity tl : linkedLights) {
             tl.setTimings(phaseCount, timings, normalizedDelays);
         }
 

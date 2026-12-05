@@ -12,6 +12,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 public abstract class Screen extends net.minecraft.client.gui.screens.Screen {
+    public static boolean isKeyDownCompat(int keyCode) {
+        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(
+                Minecraft.getInstance().getWindow().getWindow(), keyCode);
+    }
+
     public boolean keyPressedCompat(net.minecraft.client.gui.components.events.GuiEventListener widget,
                                     int keyCode, int scanCode, int modifiers) {
         return widget.keyPressed(keyCode, scanCode, modifiers);

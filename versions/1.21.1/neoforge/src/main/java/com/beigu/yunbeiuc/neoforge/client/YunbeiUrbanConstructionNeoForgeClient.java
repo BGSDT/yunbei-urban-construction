@@ -53,6 +53,8 @@ public class YunbeiUrbanConstructionNeoForgeClient {
             RenderTypeRegistry.register(cutout, MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_INTEGRATION_BLACK.get());
             RenderTypeRegistry.register(cutout, MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get());
             RenderTypeRegistry.register(cutout, MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_STRAIGHT.get());
+            RenderTypeRegistry.register(cutout, MunicipalBlocks.TRAFFIC_LIGHTS_CROSSWALK_BUTTON_1.get());
+            RenderTypeRegistry.register(cutout, MunicipalBlocks.TRAFFIC_LIGHTS_CROSSWALK_BUTTON_2.get());
 
             RenderTypeRegistry.register(cutout, MunicipalBlocks.CORNER_GUARD_BLACK.get());
             RenderTypeRegistry.register(cutout, MunicipalBlocks.CORNER_GUARD_BLACK_LEFT.get());
@@ -124,6 +126,7 @@ public class YunbeiUrbanConstructionNeoForgeClient {
     private static void onRenderLevelStage(RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             LinkWandRenderer.renderLinkedLightsOutline(event.getPoseStack(), event.getCamera());
+            com.beigu.yunbeiuc.render.SignFramePreviewClient.render(event.getPoseStack(), event.getCamera());
         }
     }
 }

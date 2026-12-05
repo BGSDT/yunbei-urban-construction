@@ -14,6 +14,10 @@ import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
 
 public abstract class Screen extends net.minecraft.client.gui.screens.Screen {
+    public static boolean isKeyDownCompat(int keyCode) {
+        return isKeyDown(keyCode);
+    }
+
     public boolean keyPressedCompat(net.minecraft.client.gui.components.events.GuiEventListener widget,
                                     int keyCode, int scanCode, int modifiers) {
         return widget.keyPressed(new net.minecraft.client.input.KeyEvent(keyCode, scanCode, modifiers));

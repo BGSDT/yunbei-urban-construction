@@ -117,7 +117,7 @@ public class WallTextDisplayBlock extends EntityBlockCompat {
     private void openScreen(Level world, BlockPos pos) {
         BlockEntity blockEntity = world.getBlockEntity(pos);
         if (blockEntity instanceof CustomSignBlockEntity signEntity) {
-            ApiCompat.setScreen(Minecraft.getInstance(), new TextDisplayScreen(signEntity));
+            TextDisplayScreen.open(signEntity);
         }
     }
 }

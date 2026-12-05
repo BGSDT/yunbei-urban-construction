@@ -50,6 +50,8 @@ public final class YunbeiUrbanConstructionFabricClient implements ClientModIniti
         BlockRenderLayerMap.INSTANCE.putBlock(MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_INTEGRATION_BLACK.get(), RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get(), RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_STRAIGHT.get(), RenderType.cutout());
+        BlockRenderLayerMap.INSTANCE.putBlock(MunicipalBlocks.TRAFFIC_LIGHTS_CROSSWALK_BUTTON_1.get(), RenderType.cutout());
+        BlockRenderLayerMap.INSTANCE.putBlock(MunicipalBlocks.TRAFFIC_LIGHTS_CROSSWALK_BUTTON_2.get(), RenderType.cutout());
 
         BlockRenderLayerMap.INSTANCE.putBlock(MunicipalBlocks.CORNER_GUARD_BLACK.get(), RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MunicipalBlocks.CORNER_GUARD_BLACK_LEFT.get(), RenderType.cutout());
@@ -111,6 +113,9 @@ public final class YunbeiUrbanConstructionFabricClient implements ClientModIniti
         TrafficLightsPatternPresetManager.load();
         TrafficLightsPatternCategoryManager.load();
 
-        WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> LinkWandRenderer.renderLinkedLightsOutline(context.matrixStack(), context.camera()));
+        WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
+            LinkWandRenderer.renderLinkedLightsOutline(context.matrixStack(), context.camera());
+            com.beigu.yunbeiuc.render.SignFramePreviewClient.render(context.matrixStack(), context.camera());
+        });
     }
 }

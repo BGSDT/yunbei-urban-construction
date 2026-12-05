@@ -35,11 +35,13 @@ public final class TextGizmo {
     public static final int EDGE_RIGHT = 31;
     public static final int EDGE_BOTTOM = 32;
     public static final int EDGE_LEFT = 33;
+    public static final int FREE_MOVE = 40;
 
     public static final int KIND_AXIS = 0;
     public static final int KIND_ROT = 1;
     public static final int KIND_CORNER = 2;
     public static final int KIND_EDGE = 3;
+    public static final int KIND_FREE = 4;
 
     private static final float PICK_RADIUS_SQ = 144f;
     private static final long FRESH_MS = 500L;
@@ -121,6 +123,7 @@ public final class TextGizmo {
 
     public static int handleKind(int id) {
         if (id < 0) return -1;
+        if (id == FREE_MOVE) return KIND_FREE;
         if (id < 10) return KIND_AXIS;
         if (id < 20) return KIND_ROT;
         if (id < 30) return KIND_CORNER;
@@ -183,6 +186,7 @@ public final class TextGizmo {
                 HANDLES.add(new H(AXIS_X, KIND_AXIS, 0, 0f, 0f));
                 HANDLES.add(new H(AXIS_Y, KIND_AXIS, 1, 0f, 0f));
                 HANDLES.add(new H(AXIS_Z, KIND_AXIS, 2, 0f, 0f));
+                HANDLES.add(new H(FREE_MOVE, KIND_FREE, 0, 0f, 0f));
             }
             case MODE_ROTATION -> {
                 HANDLES.add(new H(ROT_X, KIND_ROT, 0, 0f, 0f));
@@ -198,10 +202,20 @@ public final class TextGizmo {
     }
 
     public static int pick(double mx, double my, float sx, float sy, float sz) {
-        if (!isFresh() || HANDLES.isEmpty()) return -1;
+                if (!isFresh() || HANDLES.isEmpty()) return -1;
+        // Center square has priority for free dragging
+        for (H h : HANDLES) {
+            if (h.id != FREE_MOVE) continue;
+            float[] g = projectGui(center().x, center().y, center().z);
+            if (g != null) {
+                float dx = (float) mx - g[0], dy = (float) my - g[1];
+                if (dx * dx + dy * dy <= 100f) return FREE_MOVE;
+            }
+        }
         int best = -1;
         float bestD = PICK_RADIUS_SQ;
         for (H h : HANDLES) {
+            if (h.id == FREE_MOVE) continue;
             float dd = Float.MAX_VALUE;
             switch (h.kind) {
                 case KIND_AXIS -> {
@@ -326,7 +340,9 @@ public final class TextGizmo {
                 axis(buf, m, center, axisDirView(0), GIZMO_SIZE, AXIS_X, 253, 48, 67);
                 axis(buf, m, center, axisDirView(1), GIZMO_SIZE, AXIS_Y, 38, 236, 69);
                 axis(buf, m, center, axisDirView(2), GIZMO_SIZE, AXIS_Z, 45, 94, 232);
-                disc(buf, m, center, 0.035f, 255, 255, 255, 210);
+                boolean freeHot = hoverId == FREE_MOVE || grabId == FREE_MOVE;
+                square(buf, m, center, freeHot ? 0.085f : 0.065f, 20, 20, 20, 210);
+                square(buf, m, center, freeHot ? 0.06f : 0.045f, 255, freeHot ? 235 : 210, 70, 255);
             } else {
                 ring(buf, m, center, axisDirView(0), GIZMO_SIZE, ROT_X, 253, 48, 67);
                 ring(buf, m, center, axisDirView(1), GIZMO_SIZE, ROT_Y, 38, 236, 69);
@@ -559,6 +575,21 @@ public final class TextGizmo {
             prev = cur;
         }
     }
+
+    private static void square(BufferBuilder buf, Matrix4f m, Vector3f c, float half, int r, int g, int b, int a) {
+        Vector3f vd = new Vector3f(c);
+        if (vd.lengthSquared() < 1e-10f) vd.set(0f, 0f, -1f);
+        else vd.normalize();
+        Vector3f e1 = perp(vd);
+        Vector3f e2 = new Vector3f(vd).cross(e1);
+        Vector3f p0 = new Vector3f(c).add(new Vector3f(e1).mul(-half)).add(new Vector3f(e2).mul(-half));
+        Vector3f p1 = new Vector3f(c).add(new Vector3f(e1).mul(half)).add(new Vector3f(e2).mul(-half));
+        Vector3f p2 = new Vector3f(c).add(new Vector3f(e1).mul(half)).add(new Vector3f(e2).mul(half));
+        Vector3f p3 = new Vector3f(c).add(new Vector3f(e1).mul(-half)).add(new Vector3f(e2).mul(half));
+        tri(buf, m, p0, p1, p2, r, g, b, a);
+        tri(buf, m, p0, p2, p3, r, g, b, a);
+    }
+
 
     private static void tri(BufferBuilder buf, Matrix4f m, Vector3f p0, Vector3f p1, Vector3f p2, int r, int g, int b, int a) {
         vert(buf, m, p0, r, g, b, a);

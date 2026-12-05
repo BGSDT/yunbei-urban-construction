@@ -12,6 +12,7 @@ import com.beigu.yunbeiuc.entity.CustomSignBlockEntity;
 import com.beigu.yunbeiuc.entity.CustomSignBlockEntity.TextLineData;
 import com.beigu.yunbeiuc.entity.SignTextLinesHelper;
 import com.beigu.yunbeiuc.util.GlobalFontSettings;
+import com.beigu.yunbeiuc.util.EditorModeSettings;
 import com.beigu.yunbeiuc.network.CustomSignFieldUpdatePacket;
 import com.beigu.yunbeiuc.network.CustomSignUpdatePacket;
 import com.beigu.yunbeiuc.render.TextGizmo;
@@ -46,19 +47,19 @@ public class TextDisplayScreen extends Screen {
     private static final int SCROLL_BTN_WIDTH = 14;
     private static final int SAVE_BTN_ROW_HEIGHT = 22;
     private static final int INFO_PANEL_WIDTH = 100;
-    private static final float SCALE_DISPLAY_FACTOR = 16f;
+    protected static final float SCALE_DISPLAY_FACTOR = 16f;
     
     private static final float POSITION_STEP = 1f;
     private static final float POSITION_ALT_STEP = 0.5f;
     private static final int MAX_LINE_TAB_WIDTH = 300;
     private static final int[] COLOR_PALETTE = {0xFFFFFF, 0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0xFF00FF, 0x00FFFF, 0xFFA500, 0x000000};
 
-    private final CustomSignBlockEntity blockEntity;
-    private final BlockPos blockPos;
+    protected final CustomSignBlockEntity blockEntity;
+    protected final BlockPos blockPos;
     private final boolean supportsGlobalFontSetting;
-    private final List<TextLineWidget> textLineWidgets = new ArrayList<>();
-    private int selectedIndex = -1;
-    private final LinkedHashSet<Integer> selectedLineIndices = new LinkedHashSet<>();
+    protected final List<TextLineWidget> textLineWidgets = new ArrayList<>();
+    protected int selectedIndex = -1;
+    protected final LinkedHashSet<Integer> selectedLineIndices = new LinkedHashSet<>();
 
     private final List<ButtonWidget> textButtons = new ArrayList<>();
     private ButtonWidget addLineButton;
@@ -81,8 +82,8 @@ public class TextDisplayScreen extends Screen {
     private ButtonWidget glowButton;
     private ButtonWidget hAlignButton, vAlignButton, clearFormatButton;
 
-    private enum Category { POSITION, ROTATION, SCALE, FONT, ALIGN }
-    private Category activeCategory = Category.POSITION;
+    protected enum Category { POSITION, ROTATION, SCALE, FONT, ALIGN }
+    protected Category activeCategory = Category.POSITION;
     private ButtonWidget posCatButton, rotCatButton, scaleCatButton, fontCatButton, alignCatButton;
     private ButtonWidget patternButton;
     private ButtonWidget settingsButton;
@@ -134,12 +135,15 @@ public class TextDisplayScreen extends Screen {
 
     private int grabbedGizmo = -1;
     private float grabValueStart, grabAxisStart, grabSize0, grabLen0;
+    private float grabFreeX, grabFreeY, grabFreeStartX, grabFreeStartY;
     private float grabAnglePrev, grabAccumDeg;
     private final Map<Integer, float[]> gizmoSelectionStart = new HashMap<>();
-    private boolean boxSelecting = false;
-    private boolean boxSelectionAdditive = false;
-    private double boxStartX, boxStartY, boxCurrentX, boxCurrentY;
-    private boolean rotatingView = false;
+    protected boolean boxSelecting = false;
+    protected boolean boxSelectionAdditive = false;
+    protected double boxStartX, boxStartY, boxCurrentX, boxCurrentY;
+    protected boolean rotatingView = false;
+
+    protected ButtonWidget modeToggleButton;
 
     public TextDisplayScreen(CustomSignBlockEntity blockEntity) {
         super(Text.translatable("gui.yunbeiuc.custom_sign"));
@@ -263,6 +267,9 @@ public class TextDisplayScreen extends Screen {
         int sw = this.width, sh = this.height;
         computePanelBounds();
 
+        modeToggleButton = ButtonWidget.builderCompat(Text.literal("复杂模式"),
+                btn -> ComplexEditorOverlay.open(this)).dimensions(0, 0, 72, 18).build();
+
         savePresetButton = ButtonWidget.builderCompat(Text.literal("保存为预设"), btn -> {
             if (selectedPresetIndices.isEmpty()) return;
             presetSaveMode = true; presetSelectMode = false;
@@ -359,7 +366,12 @@ public class TextDisplayScreen extends Screen {
         this.addDrawableChild(pasteLineButton);
         this.addDrawableChild(deleteLineButton);
         this.addDrawableChild(formatPainterButton);
+        this.addDrawableChild(modeToggleButton);
+        positionModeToggle();
         onScreenShownCompat();
+        if (ComplexEditorOverlay.isVisible && ComplexEditorOverlay.isParent(this)) {
+            ComplexEditorOverlay.onParentRebuilt(this);
+        }
     }
 
     private void computePanelBounds() {
@@ -588,6 +600,7 @@ public class TextDisplayScreen extends Screen {
             for (int index : selectedTargets()) applyColor(type, c, textLineWidgets.get(index).data);
             syncAndUpdateClient();
             sendUpdateToServer();
+            if (ComplexEditorOverlay.isVisible) ComplexEditorOverlay.onParentRebuilt(TextDisplayScreen.this);
         }));
     }
 
@@ -676,6 +689,12 @@ public class TextDisplayScreen extends Screen {
             grabAnglePrev = a != null ? a : 0f;
             grabAccumDeg = 0f;
             grabValueStart = switch (axis(h)) { case 0 -> d.getRotX(); case 1 -> d.getRotY(); default -> d.getRotZ(); };
+        } else if (kind == TextGizmo.KIND_FREE) {
+            float[] p = TextGizmo.scaleDragPoint(mouseX, mouseY);
+            grabFreeX = p != null ? p[0] : 0f;
+            grabFreeY = p != null ? p[1] : 0f;
+            grabFreeStartX = d.getXOffset();
+            grabFreeStartY = d.getYOffset();
         } else if (kind == TextGizmo.KIND_CORNER) {
             grabSize0 = d.getFontSize();
             grabLen0 = (float) Math.sqrt(sq(TextGizmo.halfWidthBlocks() * d.getScaleX())
@@ -697,6 +716,7 @@ public class TextDisplayScreen extends Screen {
 
     private boolean isOverUiPanel(double mx, double my) {
         if (PatternAndFontOverlay.isVisible || SignGlobalSettingsOverlay.isVisible) return true;
+        if (ComplexEditorOverlay.isVisible) return ComplexEditorOverlay.isOverPanel(mx, my);
         return my >= (optionsRowVisible ? panelTopY - OPTIONS_ROW_HEIGHT : panelTopY);
     }
 
@@ -1187,6 +1207,14 @@ public class TextDisplayScreen extends Screen {
                     switch (axis) { case 0 -> d.setRotX(val); case 1 -> d.setRotY(val); default -> d.setRotZ(val); }
                 }
             }
+            case TextGizmo.KIND_FREE -> {
+                float[] p = TextGizmo.scaleDragPoint(mouseX, mouseY);
+                if (p != null) {
+                    float step = stepFor(POSITION_STEP, POSITION_ALT_STEP);
+                    d.setXOffset(snapToStep(grabFreeStartX + (p[0] - grabFreeX) * 16f, step));
+                    d.setYOffset(snapToStep(grabFreeStartY + (p[1] - grabFreeY) * 16f, step));
+                }
+            }
             case TextGizmo.KIND_CORNER -> {
                 float[] uv = TextGizmo.scaleDragPoint(mouseX, mouseY);
                 if (uv != null && grabLen0 > 1e-5f) {
@@ -1213,6 +1241,9 @@ public class TextDisplayScreen extends Screen {
                     if (axis == 0) line.setXOffset(start[0] + d.getXOffset() - activeStart[0]);
                     else if (axis == 1) line.setYOffset(start[1] + d.getYOffset() - activeStart[1]);
                     else line.setZOffset(start[2] + d.getZOffset() - activeStart[2]);
+                } else if (kind == TextGizmo.KIND_FREE) {
+                    line.setXOffset(start[0] + d.getXOffset() - activeStart[0]);
+                    line.setYOffset(start[1] + d.getYOffset() - activeStart[1]);
                 } else if (kind == TextGizmo.KIND_ROT) {
                     if (axis == 0) line.setRotX(start[3] + d.getRotX() - activeStart[3]);
                     else if (axis == 1) line.setRotY(start[4] + d.getRotY() - activeStart[4]);
@@ -1333,11 +1364,17 @@ public class TextDisplayScreen extends Screen {
         if (textField != null && textField.isFocused()) return true;
         if (preciseInputField != null && preciseInputField.isFocused()) return true;
         if (presetNameField != null && presetNameField.isFocused()) return true;
-        return false;
+        return ComplexEditorOverlay.isTextFieldFocused();
     }
 
     private void refreshTopPanel() {
+        if (ComplexEditorOverlay.isVisible) {
+            clearSimpleTopWidgets();
+            return;
+        }
         recomputeLayout();
+        addLineButton.visible = true;
+        if (addLineMenuButton != null) addLineMenuButton.visible = true;
         for (var btn : textButtons) this.remove(btn);
         textButtons.clear();
         groupBadges.clear();
@@ -1727,7 +1764,7 @@ public class TextDisplayScreen extends Screen {
         NetworkCompat.sendToServer(UPDATE_CUSTOM_SIGN_FIELD, buf);
     }
 
-    private void refreshBottomPanel() {
+    private void removeBottomPanelWidgets() {
         for (ButtonWidget b : builtControlCustomWidgets) this.remove(b);
         builtControlCustomWidgets.clear();
         this.remove(textField); this.remove(xButton); this.remove(yButton); this.remove(zButton);
@@ -1753,8 +1790,13 @@ public class TextDisplayScreen extends Screen {
                 sxButton, syButton, szButton, fontSizeButton, colorButton, boldButton, italicButton,
                 underlineButton, shadowButton, hAlignButton, vAlignButton, clearFormatButton,
                 outlineButton, outlineColorButton, glowButton}) {
-            b.visible = false;
+            if (b != null) b.visible = false;
         }
+    }
+
+    private void refreshBottomPanel() {
+        removeBottomPanelWidgets();
+        if (ComplexEditorOverlay.isVisible) return;
 
         if (presetSaveMode) addPresetSaveWidgets();
         else if (presetLoadMode) addPresetLoadWidgets();
@@ -1945,6 +1987,9 @@ public class TextDisplayScreen extends Screen {
             }
             return true;
         }
+        if (ComplexEditorOverlay.isVisible) {
+            return ComplexEditorOverlay.keyPressed(keyCode, scanCode, modifiers);
+        }
         if (isAnyTextFieldFocused()) {
             if (textField != null && textField.isFocused()
                     && keyPressedCompat(textField, keyCode, scanCode, modifiers)) {
@@ -2036,6 +2081,9 @@ public class TextDisplayScreen extends Screen {
         if (PatternAndFontOverlay.isVisible) {
             return true;
         }
+        if (ComplexEditorOverlay.isVisible) {
+            return ComplexEditorOverlay.keyReleased(keyCode, scanCode, modifiers);
+        }
         if (isAnyTextFieldFocused()) {
             return super.keyReleased(keyCode, scanCode, modifiers);
         }
@@ -2056,6 +2104,7 @@ public class TextDisplayScreen extends Screen {
             PatternAndFontOverlay.mouseClicked(mouseX, mouseY, button);
             return true;
         }
+        if (ComplexEditorOverlay.isVisible) return ComplexEditorOverlay.mouseClicked(mouseX, mouseY, button);
         if (preciseInputMode) { if (backButton != null && backButton.isMouseOver(mouseX, mouseY)) { exitPreciseMode(); return true; } return super.mouseClicked(mouseX, mouseY, button); }
         if (presetSaveMode || presetLoadMode) return super.mouseClicked(mouseX, mouseY, button);
         if (addLineMenuOpen && button == 0) {
@@ -2100,6 +2149,9 @@ public class TextDisplayScreen extends Screen {
             SignGlobalSettingsOverlay.mouseDragged(mouseX, mouseY, button);
             return true;
         }
+        if (ComplexEditorOverlay.isVisible) {
+            return ComplexEditorOverlay.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+        }
         if (boxSelecting && button == 0) {
             boxCurrentX = mouseX;
             boxCurrentY = mouseY;
@@ -2126,6 +2178,9 @@ public class TextDisplayScreen extends Screen {
             PatternAndFontOverlay.mouseReleased(mouseX, mouseY, button);
             return true;
         }
+        if (ComplexEditorOverlay.isVisible) {
+            return ComplexEditorOverlay.mouseReleased(mouseX, mouseY, button);
+        }
         if (button == 1 && rotatingView) {
             rotatingView = false;
             return true;
@@ -2151,6 +2206,9 @@ public class TextDisplayScreen extends Screen {
         if (PatternAndFontOverlay.isVisible) {
             PatternAndFontOverlay.mouseScrolled(mouseX, mouseY, amount);
             return true;
+        }
+        if (ComplexEditorOverlay.isVisible) {
+            return ComplexEditorOverlay.mouseScrolled(mouseX, mouseY, amount);
         }
         if (amount != 0.0) {
             List<? extends GuiEventListener> children = this.children();
@@ -2445,6 +2503,11 @@ public class TextDisplayScreen extends Screen {
 
         blockEntity.setEditingLineIndex(selectedIndex);
         blockEntity.setEditingGizmoMode(selectedIndex >= 0 ? currentGizmoMode() : -2);
+
+        if (ComplexEditorOverlay.isVisible) {
+            ComplexEditorOverlay.render(context, mouseX, mouseY, delta);
+            return;
+        }
 
         if (optionsRowVisible) {
             int oy = panelBottomY - SAVE_BTN_ROW_HEIGHT - OPTIONS_ROW_HEIGHT;
@@ -2743,6 +2806,7 @@ public class TextDisplayScreen extends Screen {
     @Override
     public void onClose() {
         rotatingView = false;
+        ComplexEditorOverlay.onScreenClosed(this);
         PatternAndFontOverlay.closeOverlay();
         SignGlobalSettingsOverlay.close();
         TextGizmo.clear();
@@ -2766,7 +2830,138 @@ public class TextDisplayScreen extends Screen {
         return false;
     }
 
-    private static class TextLineWidget {
+    // ==================== 复杂编辑层宿主接口 ====================
+
+    public static void open(CustomSignBlockEntity entity) {
+        Minecraft mc = Minecraft.getInstance();
+        EditorModeSettings.Mode mode = EditorModeSettings.getMode();
+        if (mode == null) {
+            ApiCompat.setScreen(mc, new EditorModeSelectScreen(entity));
+            return;
+        }
+        TextDisplayScreen screen = new TextDisplayScreen(entity);
+        ApiCompat.setScreen(mc, screen);
+        if (mode == EditorModeSettings.Mode.COMPLEX) {
+            mc.execute(() -> {
+                if (Minecraft.getInstance().screen == screen) ComplexEditorOverlay.open(screen);
+            });
+        }
+    }
+
+    List<TextLineWidget> overlayLines() { return textLineWidgets; }
+    LinkedHashSet<Integer> overlaySelection() { return selectedLineIndices; }
+    CustomSignBlockEntity overlaySign() { return blockEntity; }
+    int overlaySelectedIndex() { return selectedIndex; }
+    void overlaySelectOnly(int index) { selectOnlyLine(index); }
+    List<Integer> overlaySelectedTargets() { return selectedTargets(); }
+    void overlaySync() { syncAndUpdateClient(); }
+    void overlaySend() { sendUpdateToServer(); }
+    void overlaySetCategory(Category category) { activeCategory = category; }
+    Category overlayCategory() { return activeCategory; }
+    void overlayReleaseGizmo() { releaseGizmo(); }
+    boolean overlayTryGrabGizmo(double mouseX, double mouseY) { return tryGrabGizmo(mouseX, mouseY); }
+    boolean overlayHasGizmoGrab() { return grabbedGizmo >= 0; }
+    void overlayApplyGizmoDrag(double mouseX, double mouseY) {
+        if (grabbedGizmo >= 0 && selectedIndex >= 0 && selectedIndex < textLineWidgets.size()) {
+            applyGizmoDrag(mouseX, mouseY);
+        }
+    }
+    void overlayFinishGizmoDrag() {
+        if (grabbedGizmo >= 0) {
+            releaseGizmo();
+            sendUpdateToServer();
+        }
+    }
+    String[] overlayAddLabels() { return ADD_MENU_LABELS; }
+    void overlayRunAddAction(int index) { runAddMenuAction(index); }
+    void overlayTooltip(DrawContext context, int mouseX, int mouseY, String title, String value,
+                        String... descriptions) {
+        List<TooltipEntry> entries = new ArrayList<>();
+        entries.add(new TooltipEntry(title, value, descriptions));
+        drawTooltip(context, mouseX, mouseY, entries);
+    }
+    boolean overlayTrySelectLine(double mouseX, double mouseY, boolean additive) {
+        return trySelectLine(mouseX, mouseY, additive);
+    }
+    void overlayRotateView(double dx, double dy) { rotateView(dx, dy); }
+    String overlayLineLabel(String text) { return lineButtonLabel(text); }
+    String overlayFit(String text, int width) { return fitLabel(text, width); }
+    String overlayFmt(float value) { return fmt(value); }
+    String overlayHAlign(int h) { return getHAlignText(h); }
+    String overlayVAlign(int v) { return getVAlignText(v); }
+    CustomSignBlockEntity.TextAlignment overlayAlignment(int h, int v) { return getAlignment(h, v); }
+    void overlayAddLine(String text) { addTextLineWidget(text); }
+    void overlayDuplicateLine() { duplicateSelectedLine(); }
+    void overlayDeleteLine(int index) { requestDeleteLine(index); }
+    void overlayCycleColor(int type, int dir) { cycleColorByType(type, dir); }
+    void overlayOpenColorPicker(int type) { openColorPickerForType(type); }
+    boolean overlayDispatchClick(double mx, double my, int button) { return dispatchWidgetClickCompat(mx, my, button); }
+    boolean overlayDispatchDrag(double mx, double my, int button, double dx, double dy) {
+        return super.mouseDragged(mx, my, button, dx, dy);
+    }
+    boolean overlayDispatchRelease(double mx, double my, int button) {
+        return super.mouseReleased(mx, my, button);
+    }
+    boolean overlayShortcut(int keyCode) { return handleEditorShortcut(keyCode); }
+    void overlaySyncSelectedIndex() {
+        selectedIndex = selectedLineIndices.isEmpty() ? -1
+                : selectedLineIndices.stream().reduce((a, b) -> b).orElse(-1);
+    }
+    void addOverlayWidget(AbstractWidget widget) { this.addDrawableChild(widget); }
+    void removeOverlayWidget(AbstractWidget widget) { this.remove(widget); }
+    void renderOverlayWidgetsOnly(DrawContext context, int mouseX, int mouseY, float delta) {
+        super.render(context, mouseX, mouseY, delta);
+    }
+    boolean ctrlDown() { return hasControlDown(); }
+    boolean shiftDown() { return hasShiftDown(); }
+    boolean altDown() { return hasAltDown(); }
+
+    private void positionModeToggle() {
+        if (modeToggleButton == null) return;
+        modeToggleButton.setPosition(width - 76, 4);
+    }
+
+    private void clearSimpleTopWidgets() {
+        for (var btn : textButtons) this.remove(btn);
+        textButtons.clear();
+        groupBadges.clear();
+        if (topScrollLeft != null) { this.remove(topScrollLeft); topScrollLeft = null; }
+        if (topScrollRight != null) { this.remove(topScrollRight); topScrollRight = null; }
+        if (rowScrollLeft != null) { this.remove(rowScrollLeft); rowScrollLeft = null; }
+        if (rowScrollRight != null) { this.remove(rowScrollRight); rowScrollRight = null; }
+        if (savePresetButton != null) savePresetButton.visible = false;
+        if (posCatButton != null) posCatButton.visible = false;
+        if (rotCatButton != null) rotCatButton.visible = false;
+        if (scaleCatButton != null) scaleCatButton.visible = false;
+        if (fontCatButton != null) fontCatButton.visible = false;
+        if (alignCatButton != null) alignCatButton.visible = false;
+        if (patternButton != null) patternButton.visible = false;
+        if (settingsButton != null) settingsButton.visible = false;
+        if (copyLineButton != null) copyLineButton.visible = false;
+        if (pasteLineButton != null) pasteLineButton.visible = false;
+        if (deleteLineButton != null) deleteLineButton.visible = false;
+        if (formatPainterButton != null) formatPainterButton.visible = false;
+        if (addLineButton != null) addLineButton.visible = false;
+        if (addLineMenuButton != null) addLineMenuButton.visible = false;
+    }
+
+    void overlayHideSimpleUi() {
+        clearSimpleTopWidgets();
+        removeBottomPanelWidgets();
+        for (ButtonWidget button : optionButtons) this.remove(button);
+        optionButtons.clear();
+        optionGroupTitles.clear();
+        if (modeToggleButton != null) modeToggleButton.visible = false;
+    }
+
+    void overlayRestoreSimpleUi() {
+        if (modeToggleButton != null) modeToggleButton.visible = true;
+        refreshTopPanel();
+        refreshBottomPanel();
+    }
+
+    // ==================== 复杂编辑模式 ====================
+    static class TextLineWidget {
         final TextLineData data;
         TextLineWidget(TextLineData d) {
             this.data = d;

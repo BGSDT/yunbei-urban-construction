@@ -82,7 +82,7 @@ public abstract class AbstractEditableSignBlock extends EntityBlockCompat {
     private void openTextDisplayScreen(BlockPos pos) {
         BlockEntity blockEntity = Minecraft.getInstance().level.getBlockEntity(pos);
         if (blockEntity instanceof CustomSignBlockEntity signEntity) {
-            ApiCompat.setScreen(Minecraft.getInstance(), new com.beigu.yunbeiuc.screen.TextDisplayScreen(signEntity));
+            com.beigu.yunbeiuc.screen.TextDisplayScreen.open(signEntity);
         }
     }
 

@@ -53,6 +53,8 @@ public class YunbeiUrbanConstructionForgeClient {
             RenderTypeRegistry.register(cutout, MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_INTEGRATION_BLACK.get());
             RenderTypeRegistry.register(cutout, MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_TURN_LEFT.get());
             RenderTypeRegistry.register(cutout, MunicipalBlocks.TRAFFIC_LIGHTS_WAITING_AREA_STRAIGHT.get());
+            RenderTypeRegistry.register(cutout, MunicipalBlocks.TRAFFIC_LIGHTS_CROSSWALK_BUTTON_1.get());
+            RenderTypeRegistry.register(cutout, MunicipalBlocks.TRAFFIC_LIGHTS_CROSSWALK_BUTTON_2.get());
 
             RenderTypeRegistry.register(cutout, MunicipalBlocks.CORNER_GUARD_BLACK.get());
             RenderTypeRegistry.register(cutout, MunicipalBlocks.CORNER_GUARD_BLACK_LEFT.get());
@@ -123,6 +125,8 @@ public class YunbeiUrbanConstructionForgeClient {
 
     private static void onRenderLevelStage(RenderWorldLastEvent event) {
         LinkWandRenderer.renderLinkedLightsOutline(
+                event.getMatrixStack(), Minecraft.getInstance().gameRenderer.getMainCamera());
+        com.beigu.yunbeiuc.render.SignFramePreviewClient.render(
                 event.getMatrixStack(), Minecraft.getInstance().gameRenderer.getMainCamera());
     }
 }
