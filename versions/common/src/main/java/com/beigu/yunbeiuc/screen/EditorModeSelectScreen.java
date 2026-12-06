@@ -46,7 +46,7 @@ public class EditorModeSelectScreen extends Screen {
         ApiCompat.setScreen(Minecraft.getInstance(), screen);
         if (complex) {
             Minecraft.getInstance().execute(() -> {
-                if (Minecraft.getInstance().screen == screen) ComplexEditorOverlay.open(screen);
+                if (ApiCompat.currentScreen(Minecraft.getInstance()) == screen) ComplexEditorOverlay.open(screen);
             });
         }
     }

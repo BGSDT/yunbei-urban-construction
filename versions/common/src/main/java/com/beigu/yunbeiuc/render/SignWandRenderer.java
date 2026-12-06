@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Player;
@@ -51,39 +52,40 @@ public final class SignWandRenderer {
         matrices.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
 
         ApiCompat.disableDepthTest();
-        ApiCompat.enableBlend();
-        ApiCompat.defaultBlendFunc();
+        ApiCompat.disableCull();
+        ApiCompat.lineWidth(3.0f);
 
         RenderPlatform render = VersionServices.render();
-        VertexConsumer lines = render.beginLines(RenderPlatform.LinePrimitive.LINES);
-        if (lines != null) {
-            PoseStack.Pose pose = matrices.last();
-            float r = 0.25f;
-            float g = 1.0f;
-            float b = 0.85f;
-            float a = 0.9f;
-            double minX = box.minX, minY = box.minY, minZ = box.minZ;
-            double maxX = box.maxX, maxY = box.maxY, maxZ = box.maxZ;
+        MultiBufferSource.BufferSource buffers = ApiCompat.bufferSource(client);
+        VertexConsumer lines = buffers.getBuffer(ApiCompat.lines());
+        PoseStack.Pose pose = matrices.last();
+        float r = 0.25f;
+        float g = 1.0f;
+        float b = 0.85f;
+        float a = 0.9f;
+        double minX = box.minX, minY = box.minY, minZ = box.minZ;
+        double maxX = box.maxX, maxY = box.maxY, maxZ = box.maxZ;
 
-            // 下底
-            render.line(lines, pose, (float) minX, (float) minY, (float) minZ, (float) maxX, (float) minY, (float) minZ, r, g, b, a);
-            render.line(lines, pose, (float) maxX, (float) minY, (float) minZ, (float) maxX, (float) minY, (float) maxZ, r, g, b, a);
-            render.line(lines, pose, (float) maxX, (float) minY, (float) maxZ, (float) minX, (float) minY, (float) maxZ, r, g, b, a);
-            render.line(lines, pose, (float) minX, (float) minY, (float) maxZ, (float) minX, (float) minY, (float) minZ, r, g, b, a);
-            // 上顶
-            render.line(lines, pose, (float) minX, (float) maxY, (float) minZ, (float) maxX, (float) maxY, (float) minZ, r, g, b, a);
-            render.line(lines, pose, (float) maxX, (float) maxY, (float) minZ, (float) maxX, (float) maxY, (float) maxZ, r, g, b, a);
-            render.line(lines, pose, (float) maxX, (float) maxY, (float) maxZ, (float) minX, (float) maxY, (float) maxZ, r, g, b, a);
-            render.line(lines, pose, (float) minX, (float) maxY, (float) maxZ, (float) minX, (float) maxY, (float) minZ, r, g, b, a);
-            // 竖边
-            render.line(lines, pose, (float) minX, (float) minY, (float) minZ, (float) minX, (float) maxY, (float) minZ, r, g, b, a);
-            render.line(lines, pose, (float) maxX, (float) minY, (float) minZ, (float) maxX, (float) maxY, (float) minZ, r, g, b, a);
-            render.line(lines, pose, (float) maxX, (float) minY, (float) maxZ, (float) maxX, (float) maxY, (float) maxZ, r, g, b, a);
-            render.line(lines, pose, (float) minX, (float) minY, (float) maxZ, (float) minX, (float) maxY, (float) maxZ, r, g, b, a);
-            render.endLines();
-        }
+        // 下底
+        render.line(lines, pose, (float) minX, (float) minY, (float) minZ, (float) maxX, (float) minY, (float) minZ, r, g, b, a);
+        render.line(lines, pose, (float) maxX, (float) minY, (float) minZ, (float) maxX, (float) minY, (float) maxZ, r, g, b, a);
+        render.line(lines, pose, (float) maxX, (float) minY, (float) maxZ, (float) minX, (float) minY, (float) maxZ, r, g, b, a);
+        render.line(lines, pose, (float) minX, (float) minY, (float) maxZ, (float) minX, (float) minY, (float) minZ, r, g, b, a);
+        // 上顶
+        render.line(lines, pose, (float) minX, (float) maxY, (float) minZ, (float) maxX, (float) maxY, (float) minZ, r, g, b, a);
+        render.line(lines, pose, (float) maxX, (float) maxY, (float) minZ, (float) maxX, (float) maxY, (float) maxZ, r, g, b, a);
+        render.line(lines, pose, (float) maxX, (float) maxY, (float) maxZ, (float) minX, (float) maxY, (float) maxZ, r, g, b, a);
+        render.line(lines, pose, (float) minX, (float) maxY, (float) maxZ, (float) minX, (float) maxY, (float) minZ, r, g, b, a);
+        // 竖边
+        render.line(lines, pose, (float) minX, (float) minY, (float) minZ, (float) minX, (float) maxY, (float) minZ, r, g, b, a);
+        render.line(lines, pose, (float) maxX, (float) minY, (float) minZ, (float) maxX, (float) maxY, (float) minZ, r, g, b, a);
+        render.line(lines, pose, (float) maxX, (float) minY, (float) maxZ, (float) maxX, (float) maxY, (float) maxZ, r, g, b, a);
+        render.line(lines, pose, (float) minX, (float) minY, (float) maxZ, (float) minX, (float) maxY, (float) maxZ, r, g, b, a);
 
-        ApiCompat.disableBlend();
+        ApiCompat.endBatch(buffers);
+
+        ApiCompat.lineWidth(1.0f);
+        ApiCompat.enableCull();
         ApiCompat.enableDepthTest();
         matrices.popPose();
     }

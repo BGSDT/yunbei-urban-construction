@@ -484,7 +484,7 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
     }
 
     private void publishRailSignals() {
-        if (level == null || level .isClientSide()) return;
+        if (!(level instanceof ServerLevel serverLevel)) return;
         final BlockPos anchor = groupAnchor();
         if (!worldPosition.equals(anchor)) return;
         if (railBindings.isEmpty()) {
@@ -495,7 +495,7 @@ public class TrafficLightsBlockEntity extends BlockEntityMapper {
         boolean running = cycleActive && phaseTimes != null && phaseCount > 0;
         for (RailPhaseBinding binding : railBindings) {
             boolean green = !running || isMaskActive(binding.getPhaseMask());
-            RailSignalRegistry.publish(binding.railProduct(), anchor, binding.getPhaseMask(), green);
+            RailSignalRegistry.publish(serverLevel, binding.railProduct(), anchor, binding.getPhaseMask(), green);
         }
     }
 

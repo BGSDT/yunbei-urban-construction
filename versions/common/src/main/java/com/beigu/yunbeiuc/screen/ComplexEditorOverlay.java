@@ -41,14 +41,25 @@ public final class ComplexEditorOverlay {
     private boolean addMenuOpen = false;
     private final Map<AbstractWidget, String[]> widgetTips = new HashMap<>();
     private boolean snapGrid = false;
-    private boolean lockX = false, lockY = false, lockZ = false;
+    private int complexViewIndex = 0;
 
     private final List<AbstractWidget> complexWidgets = new ArrayList<>();
     private final Map<Integer, TextFieldWidget> complexFieldsByType = new HashMap<>();
     private final List<ButtonWidget> complexLineButtons = new ArrayList<>();
+    private final Map<ButtonWidget, Integer> complexLineIndex = new HashMap<>();
+    private final Map<AbstractWidget, int[]> complexButtonBounds = new HashMap<>();
+    private final Map<AbstractWidget, Component> complexButtonLabels = new HashMap<>();
     private int complexLineScroll = 0;
     private int cxLineHeaderY, cxLineTop;
     private static final int COMPLEX_LINE_ROWS = 4;
+    private static final int COMPLEX_LINE_ROW_H = 19;
+    private int linePressIndex = -1;
+    private double linePressMouseY;
+    private boolean lineDragging = false;
+    private long lastLineClickAt = 0L;
+    private int lastLineClickIndex = -1;
+    private int editingLineIndex = -1;
+    private TextFieldWidget lineEditor;
     private static final int PRESET_ROWS = 5;
     private int presetDialog = 0;
     private TextFieldWidget presetNameField;
@@ -59,6 +70,7 @@ public final class ComplexEditorOverlay {
     private final float[] complexViewZoom = {1f, 1f, 1f};
 
     private int complexDragView = -1;
+    private int complexDragAxis = -1;
     private double complexDragStartX, complexDragStartY;
     private final Map<Integer, float[]> complexDragStarts = new HashMap<>();
 
@@ -95,7 +107,7 @@ public final class ComplexEditorOverlay {
         if (active != null) active.clearWidgets();
         active = new ComplexEditorOverlay(screen);
         isVisible = true;
-        screen.overlaySetCategory(TextDisplayScreen.Category.FONT);
+        screen.overlaySetCategory(TextDisplayScreen.Category.POSITION);
         screen.overlayHideSimpleUi();
         active.rebuildWidgets();
     }
@@ -176,7 +188,11 @@ public final class ComplexEditorOverlay {
         complexWidgets.clear();
         complexFieldsByType.clear();
         complexLineButtons.clear();
+        complexLineIndex.clear();
+        complexButtonBounds.clear();
+        complexButtonLabels.clear();
         widgetTips.clear();
+        lineEditor = null;
     }
 
     private void selectOnlyLine(int index) {
@@ -330,6 +346,18 @@ public final class ComplexEditorOverlay {
     }
 
     private boolean handleKeyPressed(int keyCode, int scanCode, int modifiers) {
+        if (editingLineIndex >= 0 && lineEditor != null) {
+            if (keyCode == Keys.ENTER) {
+                commitLineEditor();
+                return true;
+            }
+            if (keyCode == Keys.ESCAPE) {
+                cancelLineEditor();
+                return true;
+            }
+            lineEditor.keyPressed(keyCode, scanCode, modifiers);
+            return true;
+        }
         if (presetDialog != 0) {
             if (keyCode == Keys.ESCAPE) {
                 closePresetDialog();
@@ -347,6 +375,12 @@ public final class ComplexEditorOverlay {
             }
             return true;
         }
+        if (keyCode == Keys.ESCAPE) {
+            // ESC 直接退出编辑器，不再切回精简页面；只有「返回」按钮才切换。
+            // 需在输入框聚焦判断之前处理，否则输入框会吞掉 ESC。
+            parent.onClose();
+            return true;
+        }
         if (isAnyFieldFocused()) {
             for (TextFieldWidget field : complexFieldsByType.values()) {
                 if (field != null && field.isFocused()
@@ -355,11 +389,6 @@ public final class ComplexEditorOverlay {
                 }
             }
             return false;
-        }
-        if (keyCode == Keys.ESCAPE) {
-            // ESC 直接退出编辑器，不再切回精简页面；只有「返回」按钮才切换。
-            parent.onClose();
-            return true;
         }
         boolean handled = parent.overlayShortcut(keyCode);
         if (handled) {
@@ -454,8 +483,25 @@ public final class ComplexEditorOverlay {
                 return true;
             }
         }
+        if (editingLineIndex >= 0 && !isOverLineEditor(mouseX, mouseY)) {
+            commitLineEditor();
+            return true;
+        }
+        if (button == 0 && editingLineIndex < 0) {
+            int lineIndex = lineIndexAt(mouseX, mouseY);
+            if (lineIndex >= 0) {
+                beginLineInteraction(lineIndex, mouseY);
+                return true;
+            }
+        }
         boolean consumed = parent.overlayDispatchClick(mouseX, mouseY, button);
-        if (consumed) return true;
+        if (consumed) {
+            // 部分版本点击输入框会清空父界面的选中行，恢复选中，避免 Gizmo 消失
+            if (parent.overlaySelectedIndex() < 0 && selectedIndex >= 0) {
+                parent.overlaySelectOnly(selectedIndex);
+            }
+            return true;
+        }
         if (button == 1) {
             rotatingView = true;
             return true;
@@ -480,6 +526,19 @@ public final class ComplexEditorOverlay {
             parent.overlayApplyGizmoDrag(mouseX, mouseY);
             return true;
         }
+        if (linePressIndex >= 0 && button == 0) {
+            if (!lineDragging && Math.abs(mouseY - linePressMouseY) > 4.0) {
+                lineDragging = true;
+            }
+            if (lineDragging) {
+                int target = lineDropIndex(mouseY);
+                if (target >= 0 && target != linePressIndex) {
+                    moveTextLine(linePressIndex, target);
+                    linePressIndex = target;
+                }
+            }
+            return true;
+        }
         if (complexDragView >= 0 && button == 0) {
             updateComplexViewDrag(mouseX, mouseY);
             return true;
@@ -497,6 +556,24 @@ public final class ComplexEditorOverlay {
     }
 
     private boolean handleMouseReleased(double mouseX, double mouseY, int button) {
+        if (linePressIndex >= 0 && button == 0) {
+            if (!lineDragging) {
+                long now = System.currentTimeMillis();
+                if (lastLineClickIndex == linePressIndex && now - lastLineClickAt <= 300L) {
+                    lastLineClickAt = 0L;
+                    lastLineClickIndex = -1;
+                    openLineEditor(linePressIndex);
+                } else {
+                    lastLineClickAt = now;
+                    lastLineClickIndex = linePressIndex;
+                }
+            } else {
+                sendUpdateToServer();
+            }
+            linePressIndex = -1;
+            lineDragging = false;
+            return true;
+        }
         if (parent.overlayHasGizmoGrab()) {
             parent.overlayFinishGizmoDrag();
             syncSelection();
@@ -505,6 +582,7 @@ public final class ComplexEditorOverlay {
         }
         if (complexDragView >= 0 && button == 0) {
             complexDragView = -1;
+            complexDragAxis = -1;
             complexDragStarts.clear();
             syncAndUpdateClient();
             sendUpdateToServer();
@@ -793,6 +871,14 @@ public final class ComplexEditorOverlay {
         cxAlignY += base;
     }
 
+    private static Component formatLabel(String text, boolean active,
+                                         boolean bold, boolean italic, boolean underline) {
+        int rgb = active ? 0x66FFCC : 0xCCCCCC;
+        return Text.literal(text).withStyle(s -> s
+                .withBold(bold).withItalic(italic).withUnderlined(underline)
+                .withColor(net.minecraft.network.chat.TextColor.fromRgb(rgb)));
+    }
+
     private static Component coloredText(String text, int rgb) {
         return Text.literal(text).withStyle(style ->
                 style.withColor(net.minecraft.network.chat.TextColor.fromRgb(rgb)));
@@ -816,6 +902,9 @@ public final class ComplexEditorOverlay {
         ButtonWidget button = ButtonWidget.builderCompat(label, b -> action.run())
                 .dimensions(x, y, w, h).build();
         addComplexWidget(button, y, h);
+        complexButtonBounds.put(button, new int[]{x, y, w, h});
+        complexButtonLabels.put(button, label);
+        button.setMessage(Text.literal(""));
         return button;
     }
 
@@ -828,7 +917,11 @@ public final class ComplexEditorOverlay {
         complexWidgets.clear();
         complexFieldsByType.clear();
         complexLineButtons.clear();
+        complexLineIndex.clear();
+        complexButtonBounds.clear();
+        complexButtonLabels.clear();
         widgetTips.clear();
+        lineEditor = null;
         refreshAliases();
         computeComplexLayout();
         if (presetDialog != 0) {
@@ -842,16 +935,23 @@ public final class ComplexEditorOverlay {
         tx = addToolbarButton(tx, ty, limit, coloredText("吸附" + (snapGrid ? "✓" : ""),
                 snapGrid ? 0x66FFCC : 0xCCCCCC), () -> { snapGrid = !snapGrid; rebuildWidgets(); },
                 "吸附", "开启后位置自动对齐到整格");
-        tx = addToolbarButton(tx, ty, limit, coloredText("锁X", lockX ? 0xFF7777 : 0xCCCCCC),
-                () -> { lockX = !lockX; rebuildWidgets(); }, "锁定 X", "开启后禁止修改 X 轴位置");
-        tx = addToolbarButton(tx, ty, limit, coloredText("锁Y", lockY ? 0xFF7777 : 0xCCCCCC),
-                () -> { lockY = !lockY; rebuildWidgets(); }, "锁定 Y", "开启后禁止修改 Y 轴位置");
-        tx = addToolbarButton(tx, ty, limit, coloredText("锁Z", lockZ ? 0xFF7777 : 0xCCCCCC),
-                () -> { lockZ = !lockZ; rebuildWidgets(); }, "锁定 Z", "开启后禁止修改 Z 轴位置");
         tx = addToolbarButton(tx, ty, limit, coloredText("图案", 0xCCCCCC), this::openComplexPattern,
                 "图案", "打开图案与字体选择界面");
         addToolbarButton(tx, ty, limit, coloredText("设置", 0xCCCCCC), this::openComplexSettings,
                 "设置", "打开云北路牌全局设置");
+
+        int viewTabY = cxTopH + 4;
+        int viewTabH = 14;
+        int viewTabGap = 3;
+        int viewTabW = Math.max(24, (cxLeftW - 8 - viewTabGap * 2) / 3);
+        for (int i = 0; i < COMPLEX_VIEW_TITLES.length; i++) {
+            final int view = i;
+            ButtonWidget tab = complexButton(
+                    coloredText(COMPLEX_VIEW_TITLES[i], complexViewIndex == i ? 0x66FFCC : 0xBBBBBB),
+                    4 + i * (viewTabW + viewTabGap), viewTabY, viewTabW, viewTabH,
+                    () -> { complexViewIndex = view; rebuildWidgets(); });
+            addTip(tab, COMPLEX_VIEW_TITLES[i] + "视图", "切换到" + COMPLEX_VIEW_TITLES[i] + "视图");
+        }
 
 
         rebuildComplexLeftPanel();
@@ -902,9 +1002,9 @@ public final class ComplexEditorOverlay {
         int pad = 6;
         int gap = 3;
         int rowH = complexRowHeight();
-        Category[] order = {Category.FONT, Category.POSITION, Category.ROTATION, Category.SCALE, Category.ALIGN};
-        String[] names = {"字体", "位移", "旋转", "缩放", "对齐"};
-        int tabW = Math.max(24, (cxPanelW - pad * 2 - gap * 4) / 5);
+        Category[] order = {Category.POSITION, Category.ROTATION, Category.SCALE};
+        String[] names = {"位移", "旋转", "缩放"};
+        int tabW = Math.max(24, (cxPanelW - pad * 2 - gap * 2) / 3);
         Category current = parent.overlayCategory();
         for (int i = 0; i < order.length; i++) {
             Category category = order[i];
@@ -912,7 +1012,7 @@ public final class ComplexEditorOverlay {
                     coloredText(names[i], current == category ? 0x66FFCC : 0xBBBBBB),
                     cxPanelX + pad + i * (tabW + gap), cxCategoryY, tabW, rowH,
                     () -> selectCategory(category));
-            addTip(tab, names[i], "切换左侧属性分类");
+            addTip(tab, names[i], "更改 Gizmo（拖拽柄）的类型");
         }
 
         TextLineData sel = complexSelectedData();
@@ -936,15 +1036,21 @@ public final class ComplexEditorOverlay {
     private void rebuildFontPanel(TextLineData sel, int pad, int gap, int rowH) {
         int bw = 20;
         int bx = cxPanelX + pad;
-        ButtonWidget boldBtn = complexButton(Text.literal("B").withStyle(s -> s.withBold(true)), bx, cxRow1Y, bw, rowH,
+        ButtonWidget boldBtn = complexButton(
+                formatLabel("B", sel != null && sel.isBold(), true, false, false),
+                bx, cxRow1Y, bw, rowH,
                 () -> complexFormatToggle(d -> d.setBold(!d.isBold())));
         addTip(boldBtn, "加粗", "切换当前文本行加粗");
         bx += bw + gap;
-        ButtonWidget italicBtn = complexButton(Text.literal("I").withStyle(s -> s.withItalic(true)), bx, cxRow1Y, bw, rowH,
+        ButtonWidget italicBtn = complexButton(
+                formatLabel("I", sel != null && sel.isItalic(), false, true, false),
+                bx, cxRow1Y, bw, rowH,
                 () -> complexFormatToggle(d -> d.setItalic(!d.isItalic())));
         addTip(italicBtn, "斜体", "切换当前文本行斜体");
         bx += bw + gap;
-        ButtonWidget underlineBtn = complexButton(Text.literal("U").withStyle(s -> s.withUnderlined(true)), bx, cxRow1Y, bw, rowH,
+        ButtonWidget underlineBtn = complexButton(
+                formatLabel("U", sel != null && sel.isUnderline(), false, false, true),
+                bx, cxRow1Y, bw, rowH,
                 () -> complexFormatToggle(d -> d.setUnderline(!d.isUnderline())));
         addTip(underlineBtn, "下划线", "切换当前文本行下划线");
         bx += bw + gap;
@@ -1064,9 +1170,9 @@ public final class ComplexEditorOverlay {
 
     private void complexSetValue(TextLineData data, int type, float value) {
         switch (type) {
-            case 0 -> { if (!lockX) data.setXOffset(value); }
-            case 1 -> { if (!lockY) data.setYOffset(value); }
-            case 4 -> { if (!lockZ) data.setZOffset(value); }
+            case 0 -> data.setXOffset(value);
+            case 1 -> data.setYOffset(value);
+            case 4 -> data.setZOffset(value);
             case 5 -> data.setRotX(value);
             case 6 -> data.setRotY(value);
             case 7 -> data.setRotZ(value);
@@ -1219,10 +1325,20 @@ public final class ComplexEditorOverlay {
         int visible = complexLineVisibleRows();
         complexLineScroll = Math.max(0, Math.min(complexLineScroll,
                 Math.max(0, textLineWidgets.size() - visible)));
-        int rowH = 19;
+        int rowH = COMPLEX_LINE_ROW_H;
         for (int i = 0; i < visible; i++) {
             int index = complexLineScroll + i;
             if (index >= textLineWidgets.size()) break;
+            int rowY = cxLineTop + i * rowH;
+            if (index == editingLineIndex) {
+                TextFieldWidget editor = new TextFieldWidget(textRenderer, rx, rowY, rw, rowH - 1,
+                        Text.literal("输入文本内容"));
+                editor.setMaxLength(256);
+                editor.setText(textLineWidgets.get(index).data.getText());
+                addComplexWidget(editor, rowY, rowH - 1);
+                lineEditor = editor;
+                continue;
+            }
             String label = (index + 1) + ". " + lineButtonLabel(blockEntity.resolvePlaceholders(
                     textLineWidgets.get(index).data.getText()));
             if (label.endsWith(". ")) label += "(空行)";
@@ -1231,24 +1347,151 @@ public final class ComplexEditorOverlay {
             ButtonWidget button = ButtonWidget.builderCompat(Text.literal(label), b -> {
                 selectOnlyLine(select);
                 refreshSelectionUi();
-            }).dimensions(rx, cxLineTop + i * rowH, rw, rowH - 1).build();
-            addComplexWidget(button, cxLineTop + i * rowH, rowH - 1);
+            }).dimensions(rx, rowY, rw, rowH - 1).build();
+            addComplexWidget(button, rowY, rowH - 1);
+            complexButtonBounds.put(button, new int[]{rx, rowY, rw, rowH - 1});
+            complexButtonLabels.put(button, Text.literal(label));
+            button.setMessage(Text.literal(""));
+            complexLineIndex.put(button, index);
             complexLineButtons.add(button);
+        }
+    }
+
+    private int lineIndexAt(double mouseX, double mouseY) {
+        if (!showLineList || presetDialog != 0) return -1;
+        int rx = cxPanelX + 6;
+        int rw = cxPanelW - 12;
+        if (mouseX < rx || mouseX >= rx + rw) return -1;
+        for (int i = 0; i < complexLineVisibleRows(); i++) {
+            int index = complexLineScroll + i;
+            if (index >= textLineWidgets.size()) break;
+            int y = cxLineTop + i * COMPLEX_LINE_ROW_H;
+            if (mouseY >= y && mouseY < y + COMPLEX_LINE_ROW_H - 1) return index;
+        }
+        return -1;
+    }
+
+    private int lineDropIndex(double mouseY) {
+        if (textLineWidgets.isEmpty()) return -1;
+        int row = (int) Math.floor((mouseY - cxLineTop) / COMPLEX_LINE_ROW_H);
+        int index = complexLineScroll + Math.max(0, Math.min(complexLineVisibleRows() - 1, row));
+        return Math.max(0, Math.min(textLineWidgets.size() - 1, index));
+    }
+
+    private void beginLineInteraction(int index, double mouseY) {
+        if (editingLineIndex >= 0) {
+            editingLineIndex = -1;
+            lineEditor = null;
+            rebuildWidgets();
+        }
+        linePressIndex = index;
+        linePressMouseY = mouseY;
+        lineDragging = false;
+        selectOnlyLine(index);
+        refreshSelectionUi();
+    }
+
+    private void moveTextLine(int from, int to) {
+        List<TextDisplayScreen.TextLineWidget> lines = parent.overlayLines();
+        if (from < 0 || to < 0 || from >= lines.size() || to >= lines.size() || from == to) return;
+        TextDisplayScreen.TextLineWidget moved = lines.remove(from);
+        lines.add(to, moved);
+        List<CustomSignBlockEntity.TextLineData> datas = blockEntity.getTextLines();
+        if (from < datas.size() && to < datas.size()) {
+            CustomSignBlockEntity.TextLineData data = datas.remove(from);
+            datas.add(to, data);
+        }
+        parent.overlaySelectOnly(to);
+        selectedIndex = to;
+        syncAndUpdateClient();
+        rebuildWidgets();
+    }
+
+    private void openLineEditor(int index) {
+        if (index < 0 || index >= textLineWidgets.size()) return;
+        editingLineIndex = index;
+        int row = index - complexLineScroll;
+        if (row < 0 || row >= complexLineVisibleRows()) {
+            complexLineScroll = Math.max(0, Math.min(index,
+                    Math.max(0, textLineWidgets.size() - complexLineVisibleRows())));
+        }
+        rebuildWidgets();
+        if (lineEditor != null) {
+            parent.overlayFocusWidget(lineEditor);
+        }
+    }
+
+    private void commitLineEditor() {
+        if (editingLineIndex >= 0 && lineEditor != null
+                && editingLineIndex < textLineWidgets.size()) {
+            textLineWidgets.get(editingLineIndex).data.setText(lineEditor.getText());
+            syncAndUpdateClient();
+            sendUpdateToServer();
+        }
+        editingLineIndex = -1;
+        lineEditor = null;
+        rebuildWidgets();
+    }
+
+    private void cancelLineEditor() {
+        editingLineIndex = -1;
+        lineEditor = null;
+        rebuildWidgets();
+    }
+
+    private boolean isOverLineEditor(double mouseX, double mouseY) {
+        if (editingLineIndex < 0) return false;
+        int row = editingLineIndex - complexLineScroll;
+        if (row < 0 || row >= complexLineVisibleRows()) return false;
+        int rx = cxPanelX + 6;
+        int rw = cxPanelW - 12;
+        int y = cxLineTop + row * COMPLEX_LINE_ROW_H;
+        return mouseX >= rx && mouseX < rx + rw
+                && mouseY >= y && mouseY < y + COMPLEX_LINE_ROW_H;
+    }
+
+    private boolean isComplexButtonSelected(ButtonWidget button) {
+        Integer lineIndex = complexLineIndex.get(button);
+        if (lineIndex != null) return lineIndex == parent.overlaySelectedIndex();
+        Component label = complexButtonLabels.get(button);
+        net.minecraft.network.chat.TextColor color =
+                label == null ? null : label.getStyle().getColor();
+        return color != null && color.getValue() == 0x66FFCC;
+    }
+
+    /**
+     * 把专业模式里的所有按钮重绘成设置页风格（深色底 + 描边），选中项绿色填充。
+     */
+    private void drawComplexButtonStyles(DrawContext context, int mouseX, int mouseY) {
+        for (AbstractWidget widget : complexWidgets) {
+            if (!(widget instanceof ButtonWidget button) || !button.visible) continue;
+            int[] bounds = complexButtonBounds.get(button);
+            if (bounds == null) continue;
+            int x = bounds[0], y = bounds[1], w = bounds[2], h = bounds[3];
+            boolean hovered = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+            boolean selected = isComplexButtonSelected(button);
+            int fill = selected ? 0xFF256B49 : (hovered ? 0xFF2A3440 : 0xFF171C23);
+            context.fill(x, y, x + w, y + h, fill);
+            context.drawBorder(x, y, w, h, selected ? 0xFF66FFCC : 0xFF3C4A58);
+            Component label = complexButtonLabels.get(button);
+            if (label == null) label = button.getMessage();
+            int textColor = selected ? 0xFFF2FFF8 : 0xFFDCE4EE;
+            net.minecraft.network.chat.TextColor custom = label.getStyle().getColor();
+            if (custom != null && !selected) textColor = 0xFF000000 | custom.getValue();
+            context.drawCenteredTextWithShadow(textRenderer, label,
+                    x + w / 2, y + (h - 8) / 2, textColor);
         }
     }
 
     private int complexViewAt(double mouseX, double mouseY) {
         computeComplexLayout();
-        int vx = 2;
-        int vw = cxLeftW - 4;
-        int vy = cxTopH + 2;
-        int vh = height - vy - 2;
-        int gap = 4;
-        int tileH = (vh - gap * 4) / 3;
-        if (tileH <= 20) return -1;
-        for (int i = 0; i < 3; i++) {
-            int y = vy + gap + i * (tileH + gap);
-            if (mouseX >= vx && mouseX < vx + vw && mouseY >= y && mouseY < y + tileH) return i;
+        int vx = 3;
+        int vw = cxLeftW - 6;
+        int vy = cxTopH + 4 + 14 + 4;
+        int vh = height - vy - 14;
+        if (vh <= 24) return -1;
+        if (mouseX >= vx && mouseX < vx + vw && mouseY >= vy && mouseY < vy + vh) {
+            return complexViewIndex;
         }
         return -1;
     }
@@ -1270,6 +1513,23 @@ public final class ComplexEditorOverlay {
 
     private boolean beginComplexViewDrag(int view, double mouseX, double mouseY) {
         if (selectedIndex < 0 || selectedIndex >= textLineWidgets.size()) return false;
+        int[] center = complexViewCenter(view);
+        if (center == null) return false;
+        int px = center[0], py = center[1];
+        int gx0 = center[2], gy0 = center[3], gx1 = center[4], gy1 = center[5];
+        int bw = Math.min(48, gx1 - gx0 - 8);
+        boolean inBox = Math.abs(mouseX - px) <= bw / 2 + 3 && Math.abs(mouseY - py) <= 9 + 3;
+        boolean onHorizontal = Math.abs(mouseY - py) <= 4 && mouseX >= gx0 && mouseX <= gx1;
+        boolean onVertical = Math.abs(mouseX - px) <= 4 && mouseY >= gy0 && mouseY <= gy1;
+        if (inBox) {
+            complexDragAxis = -1;
+        } else if (onHorizontal) {
+            complexDragAxis = 0;
+        } else if (onVertical) {
+            complexDragAxis = 1;
+        } else {
+            return false;
+        }
         complexDragView = view;
         complexDragStartX = mouseX;
         complexDragStartY = mouseY;
@@ -1285,6 +1545,25 @@ public final class ComplexEditorOverlay {
         return true;
     }
 
+    private int[] complexViewCenter(int view) {
+        computeComplexLayout();
+        int vx = 3;
+        int vw = cxLeftW - 6;
+        int vy = cxTopH + 4 + 14 + 4;
+        int vh = height - vy - 14;
+        if (vh <= 24) return null;
+        int gx0 = vx + 4, gx1 = vx + vw - 4;
+        int gy0 = vy + 4, gy1 = vy + vh - 4;
+        int cx = (gx0 + gx1) / 2, cy = (gy0 + gy1) / 2;
+        TextLineData data = complexSelectedData();
+        if (data == null) return new int[]{cx, cy, gx0, gy0, gx1, gy1};
+        float ppm = 4f * complexViewZoom[view];
+        int px = Math.round(cx + complexDisplayValue(data, complexViewAxisA(view)) * ppm);
+        int py = Math.round(cy + (view == 0 ? complexDisplayValue(data, complexViewAxisB(view)) * ppm
+                : -complexDisplayValue(data, complexViewAxisB(view)) * ppm));
+        return new int[]{px, py, gx0, gy0, gx1, gy1};
+    }
+
     private void updateComplexViewDrag(double mouseX, double mouseY) {
         if (complexDragView < 0) return;
         int typeA = complexViewAxisA(complexDragView);
@@ -1293,6 +1572,8 @@ public final class ComplexEditorOverlay {
         float deltaA = (float) ((mouseX - complexDragStartX) / ppm);
         float deltaB = (float) ((mouseY - complexDragStartY) / ppm);
         if (complexDragView != 0) deltaB = -deltaB;
+        if (complexDragAxis == 0) deltaB = 0f;
+        else if (complexDragAxis == 1) deltaA = 0f;
         for (var entry : complexDragStarts.entrySet()) {
             int index = entry.getKey();
             if (index < 0 || index >= textLineWidgets.size()) continue;
@@ -1314,6 +1595,7 @@ public final class ComplexEditorOverlay {
     }
 
     private void renderOverlay(DrawContext context, int mouseX, int mouseY, float delta) {
+        syncSelection();
         computeComplexLayout();
         context.fill(0, 0, width, cxTopH, 0xF01E2128);
         context.drawBorder(0, 0, width, cxTopH, 0xFF9AA4B2);
@@ -1345,18 +1627,10 @@ public final class ComplexEditorOverlay {
 
         drawPresetDialogBackdrop(context);
         parent.renderOverlayWidgetsOnly(context, mouseX, mouseY, delta);
+        drawComplexButtonStyles(context, mouseX, mouseY);
         drawPresetDialog(context, mouseX, mouseY);
         drawAddMenu(context, mouseX, mouseY);
         drawWidgetTooltips(context, mouseX, mouseY);
-
-        for (int i = 0; i < complexLineButtons.size(); i++) {
-            int index = complexLineScroll + i;
-            if (index == selectedIndex) {
-                ButtonWidget button = complexLineButtons.get(i);
-                context.drawBorder(button.getX() - 1, button.getY() - 1,
-                        button.getWidth() + 2, button.getHeight() + 2, 0xFF66FFCC);
-            }
-        }
         drawLineListScrollbar(context);
         if (textLineWidgets.isEmpty()) {
             context.drawCenteredTextWithShadow(textRenderer,
@@ -1392,7 +1666,7 @@ public final class ComplexEditorOverlay {
             context.drawText(textRenderer, Text.literal(hint), 10, 7, 0xFF66FFCC, false);
         }
 
-        String tip = "三视图拖拽微调 · 滚轮缩放视图 · 方向键微调 · 右键拖动视角";
+        String tip = "单视图拖拽微调 · 滚轮缩放视图 · 方向键微调 · 右键拖动视角";
         context.drawText(textRenderer, Text.literal(tip), cxPanelX + 6,
                 height - 12, 0xFFAAAAAA, false);
     }
@@ -1409,68 +1683,103 @@ public final class ComplexEditorOverlay {
     private void drawComplexViews(DrawContext context) {
         context.fill(0, cxTopH, cxLeftW, height, 0xE612151A);
         context.drawBorder(0, cxTopH, cxLeftW, height - cxTopH, 0xFF9AA4B2);
-        int vx = 2;
-        int vw = cxLeftW - 4;
-        int vy = cxTopH + 2;
-        int vh = height - vy - 2;
-        int gap = 4;
-        int tileH = (vh - gap * 4) / 3;
-        if (tileH <= 20) return;
-        for (int i = 0; i < 3; i++) {
-            int y = vy + gap + i * (tileH + gap);
-            drawComplexView(context, i, vx, y, vw, tileH);
-        }
+        int vx = 3;
+        int vw = cxLeftW - 6;
+        int vy = cxTopH + 4 + 14 + 4;
+        int vh = height - vy - 14;
+        if (vh <= 24) return;
+        drawComplexView(context, complexViewIndex, vx, vy, vw, vh);
+        context.drawCenteredTextWithShadow(textRenderer, Text.literal("拖拽微调 · 滚轮缩放"),
+                cxLeftW / 2, height - 11, 0xFF8A94A0);
     }
 
     private void drawComplexView(DrawContext context, int index, int x, int y, int w, int h) {
-        context.fill(x, y, x + w, y + h, 0xFF12151A);
-        context.drawBorder(x, y, w, h, 0xFF55606C);
-        context.drawText(textRenderer, Text.literal(COMPLEX_VIEW_TITLES[index]), x + 4, y + 3,
-                0xFF66FFCC, false);
-        String zoom = String.format(java.util.Locale.ROOT, "%.2f×", complexViewZoom[index]);
-        context.drawText(textRenderer, Text.literal(zoom), x + w - 4 - complexTextWidth(zoom), y + 3,
-                0xFFCCCCCC, false);
+        context.fill(x, y, x + w, y + h, 0xFF0E1318);
+        context.drawBorder(x, y, w, h, 0xFF3C4A58);
 
         int gx0 = x + 4, gx1 = x + w - 4;
-        int gy0 = y + 16, gy1 = y + h - 4;
+        int gy0 = y + 4, gy1 = y + h - 4;
         int cx = (gx0 + gx1) / 2, cy = (gy0 + gy1) / 2;
         context.enableScissor(gx0, gy0, gx1, gy1);
-        int step = Math.max(8, Math.round(16f * complexViewZoom[index]));
-        for (int gx = cx; gx <= gx1; gx += step) {
-            context.fill(gx, gy0, gx + 1, gy1, 0x22FFFFFF);
-            int mirror = cx - (gx - cx);
-            if (gx != cx) context.fill(mirror, gy0, mirror + 1, gy1, 0x22FFFFFF);
+
+        // 点阵网格（不使用三视图那种实线网格）
+        int step = Math.max(10, Math.round(16f * complexViewZoom[index]));
+        for (int gx = cx; gx > gx0; gx -= step) {
+            for (int gy = cy; gy > gy0; gy -= step) {
+                context.fill(gx, gy, gx + 1, gy + 1, 0x30FFFFFF);
+            }
         }
-        for (int gy = cy; gy <= gy1; gy += step) {
-            context.fill(gx0, gy, gx1, gy + 1, 0x22FFFFFF);
-            int mirror = cy - (gy - cy);
-            if (gy != cy) context.fill(gx0, mirror, gx1, mirror + 1, 0x22FFFFFF);
+        for (int gx = cx; gx < gx1; gx += step) {
+            for (int gy = cy; gy < gy1; gy += step) {
+                context.fill(gx, gy, gx + 1, gy + 1, 0x30FFFFFF);
+            }
         }
+        context.fill(gx0, cy, gx1, cy + 1, 0x1FAAD4FF);
+        context.fill(cx, gy0, cx + 1, gy1, 0x1FAAD4FF);
 
         TextLineData data = complexSelectedData();
-        if (data != null) {
+        if (data == null) {
+            context.drawCenteredTextWithShadow(textRenderer, Text.literal("选中文本行后可拖拽"),
+                    cx, cy - 4, 0xFF8A94A0);
+            context.disableScissor();
+        } else {
             int typeA = complexViewAxisA(index);
             int typeB = complexViewAxisB(index);
-            float a = complexDisplayValue(data, typeA);
-            float b = complexDisplayValue(data, typeB);
             float ppm = 4f * complexViewZoom[index];
-            int px = Math.round(cx + a * ppm);
-            int py = Math.round(cy + (index == 0 ? b * ppm : -b * ppm));
-            int colorA = 0xFFFF6666;
-            int colorB = index == 0 ? 0xFF66AAFF : 0xFF66FF99;
-            context.fill(px - 24, py, px + 25, py + 1, colorA);
-            context.fill(px, py - 24, px + 1, py + 25, colorB);
-            context.fill(px - 27, py - 3, px - 21, py + 3, colorA);
-            context.fill(px + 21, py - 3, px + 27, py + 3, colorA);
-            context.fill(px - 3, py - 27, px + 3, py - 21, colorB);
-            context.fill(px - 3, py + 21, px + 3, py + 27, colorB);
-            context.drawBorder(px - 9, py - 9, 18, 18, 0xFFFFFFFF);
-            context.drawText(textRenderer, Text.literal(index == 1 ? "Z" : "X"),
-                    px + 29, py - 4, colorA, false);
-            context.drawText(textRenderer, Text.literal(index == 0 ? "Z" : "Y"),
-                    px - 16, py + 29, colorB, false);
+            int px = Math.round(cx + complexDisplayValue(data, typeA) * ppm);
+            int py = Math.round(cy + (index == 0 ? complexDisplayValue(data, typeB) * ppm
+                    : -complexDisplayValue(data, typeB) * ppm));
+            int amber = 0xFFFFB454;
+            int cyan = 0xFF6FD3FF;
+            int len = Math.max(18, Math.min(gx1 - gx0, gy1 - gy0) / 2 - 6);
+
+            context.fill(px - len, py, px + len, py + 1, amber);
+            context.fill(px, py - len, px + 1, py + len, cyan);
+
+            int bw = Math.min(48, gx1 - gx0 - 8);
+            int bh = 18;
+            context.fill(px - bw / 2, py - bh / 2, px + bw / 2, py + bh / 2, 0x33DDEEFF);
+            context.drawBorder(px - bw / 2, py - bh / 2, bw, bh, 0xFFB8C6D8);
+
+            drawDiamond(context, px - len, py, 3, amber);
+            drawDiamond(context, px + len, py, 3, amber);
+            drawDiamond(context, px, py - len, 3, cyan);
+            drawDiamond(context, px, py + len, 3, cyan);
+
+            context.drawBorder(px - 5, py - 5, 10, 10, 0xFFE6EDF5);
+            context.fill(px - 1, py - 1, px + 1, py + 1, 0xFFE6EDF5);
+
+            String label = fitLabel(blockEntity.resolvePlaceholders(data.getText()), bw - 6);
+            if (!label.isEmpty()) {
+                context.drawCenteredTextWithShadow(textRenderer, Text.literal(label), px, py - 4, 0xFFE6EDF5);
+            }
+            context.disableScissor();
         }
-        context.disableScissor();
+
+        // 标题与缩放读数
+        String title = COMPLEX_VIEW_TITLES[index] + "视图";
+        int titleW = complexTextWidth(title) + 8;
+        context.fill(x + 3, y + 2, x + 3 + titleW, y + 13, 0xCC0E1318);
+        context.drawText(textRenderer, Text.literal(title), x + 7, y + 4, 0xFFB8C6D8, false);
+        String zoom = String.format(java.util.Locale.ROOT, "%.2f×", complexViewZoom[index]);
+        int zoomW = complexTextWidth(zoom) + 8;
+        context.fill(x + w - 3 - zoomW, y + 2, x + w - 3, y + 13, 0xCC0E1318);
+        context.drawText(textRenderer, Text.literal(zoom), x + w - 7 - complexTextWidth(zoom), y + 4,
+                0xFF8A94A0, false);
+
+        // 轴图例
+        context.fill(x + 3, y + h - 24, x + 47, y + h - 4, 0x990E1318);
+        context.drawText(textRenderer, Text.literal((index == 1 ? "Z" : "X") + " →"),
+                x + 7, y + h - 22, 0xFFFFB454, false);
+        context.drawText(textRenderer, Text.literal((index == 0 ? "Z" : "Y") + " ↑"),
+                x + 7, y + h - 13, 0xFF6FD3FF, false);
+    }
+
+    private void drawDiamond(DrawContext context, int cx, int cy, int r, int color) {
+        for (int dy = -r; dy <= r; dy++) {
+            int half = r - Math.abs(dy);
+            context.fill(cx - half, cy + dy, cx + half + 1, cy + dy + 1, color);
+        }
     }
 
 }

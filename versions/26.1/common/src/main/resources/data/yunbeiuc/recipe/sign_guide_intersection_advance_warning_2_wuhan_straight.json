@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "minecraft:white_concrete",
+  "result": {
+    "id": "yunbeiuc:sign_guide_intersection_advance_warning_2_wuhan_straight",
+    "count": 9
+  }
+}

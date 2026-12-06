@@ -1,4 +1,5 @@
 package com.beigu.yunbeiuc.screen;
+import com.beigu.yunbeiuc.api.ApiCompat;
 import com.beigu.yunbeiuc.api.network.NetworkCompat;
 
 import com.beigu.yunbeiuc.api.text.Text;
@@ -138,7 +139,7 @@ public class TrafficLightsStaticStateScreen extends Screen {
         if (markerGroup && blockEntity != null && blockEntity.getGroupId() != null) {
             this.addDrawableChild(ButtonWidget.builderCompat(
                             Text.literal("组设置 / 时间表"),
-                            button -> Minecraft.getInstance().setScreen(
+                            button -> ApiCompat.setScreen(Minecraft.getInstance(),
                                     new TrafficLightsTimingScreen(blockEntity.getGroupId(),
                                             blockEntity.getGroupPositions())))
                     .dimensions(panelX + 30, panelY + 235, 140, 20)

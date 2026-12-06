@@ -3,7 +3,8 @@
   "credit": "Made with Blockbench",
   "textures": {
     "1": "yunbeiuc:block/sign/sign_single_1",
-    "3": "yunbeiuc:block/sign/sign_single_red_3"
+    "3": "yunbeiuc:block/sign/sign_single_red_3",
+    "particle": "yunbeiuc:block/sign/sign_single_1"
   },
   "elements": [
     {

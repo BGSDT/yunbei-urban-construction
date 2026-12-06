@@ -98,6 +98,18 @@ public class ModBlockEntities {
                             SignBlocks.SIGN_GUIDE_INTERSECTION_ADVANCE_WARNING_1_WUHAN_LEFT.get(),
                             SignBlocks.SIGN_GUIDE_INTERSECTION_ADVANCE_WARNING_1_WUHAN_STRAIGHT.get(),
                             SignBlocks.SIGN_GUIDE_INTERSECTION_ADVANCE_WARNING_1_WUHAN_RIGHT.get()));
+    public static final RegistrySupplier<BlockEntityType<SignGuideIntersectionAdvanceWarning2WuhanEntity>> SIGN_GUIDE_INTERSECTION_ADVANCE_WARNING_2_WUHAN_LEFT_ENTITY =
+            BES.register("sign_guide_intersection_advance_warning_2_wuhan_left_entity",
+                    () -> VersionServices.blockEntities().create(SignGuideIntersectionAdvanceWarning2WuhanEntity::new,
+                            SignBlocks.SIGN_GUIDE_INTERSECTION_ADVANCE_WARNING_2_WUHAN_LEFT.get(),
+                            SignBlocks.SIGN_GUIDE_INTERSECTION_ADVANCE_WARNING_2_WUHAN_STRAIGHT.get(),
+                            SignBlocks.SIGN_GUIDE_INTERSECTION_ADVANCE_WARNING_2_WUHAN_RIGHT.get()));
+    public static final RegistrySupplier<BlockEntityType<SignGuideIntersectionAdvanceWarning3WuhanEntity>> SIGN_GUIDE_INTERSECTION_ADVANCE_WARNING_3_WUHAN_LEFT_ENTITY =
+            BES.register("sign_guide_intersection_advance_warning_3_wuhan_left_entity",
+                    () -> VersionServices.blockEntities().create(SignGuideIntersectionAdvanceWarning3WuhanEntity::new,
+                            SignBlocks.SIGN_GUIDE_INTERSECTION_ADVANCE_WARNING_3_WUHAN_LEFT.get(),
+                            SignBlocks.SIGN_GUIDE_INTERSECTION_ADVANCE_WARNING_3_WUHAN_STRAIGHT.get(),
+                            SignBlocks.SIGN_GUIDE_INTERSECTION_ADVANCE_WARNING_3_WUHAN_RIGHT.get()));
 
     public static final RegistrySupplier<BlockEntityType<SignGuideIntersectionAdvanceWarning1Entity>> SIGN_GUIDE_INTERSECTION_ADVANCE_WARNING_1_ENTITY =
             BES.register("sign_guide_intersection_advance_warning_1_entity",
@@ -314,6 +326,12 @@ public class ModBlockEntities {
                             SignBlocks.ZONES_BOARD_DISTANCE_LENGTH_LEFT.get(),
                             SignBlocks.ZONES_BOARD_DISTANCE_LENGTH_RIGHT.get()));
 
+    public static final RegistrySupplier<BlockEntityType<SignGuideIntersectionAdvanceWarning1WuhanEntity>> SIGN_GUIDE_INTERSECTION_ADVANCE_WARNING_1_WUHAN_LEFT_ENTITY =
+            BES.register("sign_guide_intersection_advance_warning_1_wuhan_left_entity",
+                    () -> VersionServices.blockEntities().create(SignGuideIntersectionAdvanceWarning1WuhanEntity::new,
+                            SignBlocks.SIGN_GUIDE_INTERSECTION_ADVANCE_WARNING_1_WUHAN_LEFT.get(),
+                            SignBlocks.SIGN_GUIDE_INTERSECTION_ADVANCE_WARNING_1_WUHAN_STRAIGHT.get(),
+                            SignBlocks.SIGN_GUIDE_INTERSECTION_ADVANCE_WARNING_1_WUHAN_RIGHT.get()));
     public static final RegistrySupplier<BlockEntityType<CustomSignBlockEntity>> CUSTOM_SIGN_BLOCK_ENTITY =
             BES.register("custom_sign_block_entity",
                     () -> VersionServices.blockEntities().create(CustomSignBlockEntity::new, withImageSigns(

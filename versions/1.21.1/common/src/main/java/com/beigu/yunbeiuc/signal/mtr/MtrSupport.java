@@ -4,7 +4,7 @@ package com.beigu.yunbeiuc.signal.mtr;
 
 public final class MtrSupport {
 
-    public static final boolean ENABLED = false;
+    public static final boolean ENABLED = true;
 
     private MtrSupport() {
     }

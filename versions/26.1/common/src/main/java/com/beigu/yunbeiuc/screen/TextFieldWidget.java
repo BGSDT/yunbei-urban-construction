@@ -2,6 +2,7 @@ package com.beigu.yunbeiuc.screen;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.function.Consumer;
@@ -19,5 +20,13 @@ public class TextFieldWidget extends EditBox {
 
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         extractRenderState(context.getGraphics(), mouseX, mouseY, delta);
+    }
+
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return super.keyPressed(new KeyEvent(keyCode, scanCode, modifiers));
+    }
+
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        return super.keyReleased(new KeyEvent(keyCode, scanCode, modifiers));
     }
 }

@@ -12,12 +12,12 @@
 			"to": [16, 3.25, 14],
 			"rotation": {"angle": 0, "axis": "y", "origin": [8, 2.5, 13.25]},
 			"faces": {
-				"north": {"uv": [8.25, 1.25, 8.75, 1.75], "rotation": 270, "texture": "#2"},
-				"east": {"uv": [12.25, 1.25, 12.75, 1.75], "rotation": 90, "texture": "#2"},
-				"south": {"uv": [10.25, 1.25, 10.75, 1.75], "rotation": 90, "texture": "#2"},
-				"west": {"uv": [13.25, 1.25, 13.75, 1.75], "rotation": 90, "texture": "#2"},
-				"up": {"uv": [11.25, 1.25, 11.75, 1.75], "rotation": 90, "texture": "#2"},
-				"down": {"uv": [9.25, 1.25, 9.75, 1.75], "rotation": 90, "texture": "#2"}
+				"north": {"uv": [8, 1, 9, 2], "rotation": 270, "texture": "#2"},
+				"east": {"uv": [12, 1, 13, 2], "rotation": 90, "texture": "#2"},
+				"south": {"uv": [10, 1, 11, 2], "rotation": 90, "texture": "#2"},
+				"west": {"uv": [13, 1, 14, 2], "rotation": 90, "texture": "#2"},
+				"up": {"uv": [11, 1, 12, 2], "rotation": 90, "texture": "#2"},
+				"down": {"uv": [9, 1, 10, 2], "rotation": 90, "texture": "#2"}
 			}
 		},
 		{
@@ -25,12 +25,12 @@
 			"to": [8, 3.25, 14],
 			"rotation": {"angle": 0, "axis": "y", "origin": [8, 2.5, 13.25]},
 			"faces": {
-				"north": {"uv": [8.25, 1.25, 8.75, 1.75], "rotation": 270, "texture": "#1"},
-				"east": {"uv": [12.25, 1.25, 12.75, 1.75], "rotation": 90, "texture": "#1"},
-				"south": {"uv": [10.25, 1.25, 10.75, 1.75], "rotation": 90, "texture": "#1"},
-				"west": {"uv": [13.25, 1.25, 13.75, 1.75], "rotation": 90, "texture": "#1"},
-				"up": {"uv": [11.25, 1.25, 11.75, 1.75], "rotation": 90, "texture": "#1"},
-				"down": {"uv": [9.25, 1.25, 9.75, 1.75], "rotation": 90, "texture": "#1"}
+				"north": {"uv": [8, 1, 9, 2], "rotation": 270, "texture": "#1"},
+				"east": {"uv": [12, 1, 13, 2], "rotation": 90, "texture": "#1"},
+				"south": {"uv": [10, 1, 11, 2], "rotation": 90, "texture": "#1"},
+				"west": {"uv": [13, 1, 14, 2], "rotation": 90, "texture": "#1"},
+				"up": {"uv": [11, 1, 12, 2], "rotation": 90, "texture": "#1"},
+				"down": {"uv": [9, 1, 10, 2], "rotation": 90, "texture": "#1"}
 			}
 		}
 	],

@@ -1988,7 +1988,8 @@ public class TextDisplayScreen extends Screen {
             return true;
         }
         if (ComplexEditorOverlay.isVisible) {
-            return ComplexEditorOverlay.keyPressed(keyCode, scanCode, modifiers);
+            if (ComplexEditorOverlay.keyPressed(keyCode, scanCode, modifiers)) return true;
+            return super.keyPressed(keyCode, scanCode, modifiers);
         }
         if (isAnyTextFieldFocused()) {
             if (textField != null && textField.isFocused()
@@ -2843,7 +2844,7 @@ public class TextDisplayScreen extends Screen {
         ApiCompat.setScreen(mc, screen);
         if (mode == EditorModeSettings.Mode.COMPLEX) {
             mc.execute(() -> {
-                if (Minecraft.getInstance().screen == screen) ComplexEditorOverlay.open(screen);
+                if (ApiCompat.currentScreen(Minecraft.getInstance()) == screen) ComplexEditorOverlay.open(screen);
             });
         }
     }

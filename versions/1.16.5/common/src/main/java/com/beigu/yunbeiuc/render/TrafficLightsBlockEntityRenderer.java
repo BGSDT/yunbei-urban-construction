@@ -56,8 +56,7 @@ public class TrafficLightsBlockEntityRenderer extends BlockEntityRendererCompat<
     private float getZOffset(TrafficLightsBlock.MountType mountType, Block currentBlock) {
         if (isWarningCrossingBlock(currentBlock)) return WARNING_CROSSING_PATTERN_Z;
         if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_PAVEMENT_GREEN_TAIPEI.get()) return 0.16f;
-        if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_FRAME.get()) return 0.5f;
-        if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER_FRAME.get()) return 0.5f;
+        if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_FRAME.get() || currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_COUNTDOWN_TIMER_FRAME.get()) return 0.08f;
         if (mountType == TrafficLightsBlock.MountType.POLE) {
             if (isPavementBlock(currentBlock)) return -0.46f;
             else if (currentBlock == MunicipalBlocks.TRAFFIC_LIGHTS_FOGGY.get()) return -0.75f;

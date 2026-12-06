@@ -1,7 +1,9 @@
 package com.beigu.yunbeiuc.signal;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 
+import java.lang.ref.WeakReference;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -13,10 +15,12 @@ public final class RailSignalRegistry {
     public static final class Entry {
         public final BlockPos groupAnchor;
         public final long phaseMask;
+        private final WeakReference<ServerLevel> level;
         private volatile boolean green;
         private volatile long updatedAt;
 
-        private Entry(BlockPos groupAnchor, long phaseMask, boolean green) {
+        private Entry(ServerLevel level, BlockPos groupAnchor, long phaseMask, boolean green) {
+            this.level = new WeakReference<>(level);
             this.groupAnchor = groupAnchor;
             this.phaseMask = phaseMask;
             this.green = green;
@@ -26,6 +30,12 @@ public final class RailSignalRegistry {
         public boolean isGreen() {
             return green;
         }
+
+        // 信号源（红绿灯组锚点）所在区块是否仍然加载；卸载后灯不会再刷新，颜色已经不可信
+        private boolean isSourceLoaded() {
+            final ServerLevel loadedLevel = level.get();
+            return loadedLevel != null && loadedLevel.isLoaded(groupAnchor);
+        }
     }
 
     private static final Map<UUID, Entry> ENTRIES = new ConcurrentHashMap<>();
@@ -33,7 +43,7 @@ public final class RailSignalRegistry {
     private RailSignalRegistry() {
     }
 
-    public static void publish(UUID rail, BlockPos groupAnchor, long phaseMask, boolean green) {
+    public static void publish(ServerLevel level, UUID rail, BlockPos groupAnchor, long phaseMask, boolean green) {
         final Entry existing = ENTRIES.get(rail);
         if (existing != null && existing.groupAnchor.equals(groupAnchor)
                 && existing.phaseMask == phaseMask) {
@@ -41,7 +51,7 @@ public final class RailSignalRegistry {
             existing.updatedAt = System.currentTimeMillis();
             return;
         }
-        ENTRIES.put(rail, new Entry(groupAnchor, phaseMask, green));
+        ENTRIES.put(rail, new Entry(level, groupAnchor, phaseMask, green));
     }
 
     public static void remove(UUID rail) {
@@ -60,7 +70,12 @@ public final class RailSignalRegistry {
     public static boolean isBlocked(UUID rail) {
         final Entry entry = ENTRIES.get(rail);
         if (entry == null) return false;
-        // 信号源长时间没有刷新（区块卸载/方块被拆）时按放行处理，避免线路永久堵死
+        // 信号源区块已卸载：红绿灯不再刷新，直接放行 MTR 列车，不再参考灯色
+        if (!entry.isSourceLoaded()) {
+            ENTRIES.remove(rail, entry);
+            return false;
+        }
+        // 信号源长时间没有刷新（方块被拆等）时按放行处理，避免线路永久堵死
         if (System.currentTimeMillis() - entry.updatedAt > 5000L) {
             ENTRIES.remove(rail, entry);
             return false;

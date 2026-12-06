@@ -171,9 +171,9 @@ public class CrosswalkButtonBlockEntity extends BlockEntityMapper {
                 message(player, "§c本组没有配置目标标识的红绿灯！");
                 return false;
             }
-            successMessage = "§a已触发 §6" + applied.size() + " §a盏红绿灯";
+            successMessage = null;
             if (!missing.isEmpty()) {
-                successMessage += " §7| §c未找到标识：" + String.join("§7、§6", missing);
+                message(player, "§c未找到标识：" + String.join("§7、§6", missing));
             }
         } else {
             int phaseCount = anchor.getPhaseCount();
@@ -194,7 +194,9 @@ public class CrosswalkButtonBlockEntity extends BlockEntityMapper {
         }
 
         pressButton(state, pressed, now);
-        message(player, successMessage);
+        if (successMessage != null) {
+            message(player, successMessage);
+        }
         return true;
     }
 
